@@ -1,0 +1,14 @@
+services:
+  api:
+    image: ${IMAGE_REGISTRY:-ghcr.io/xupytersolutions}/ocr-gateway-service:${IMAGE_TAG:-dev}
+    build: .
+    env_file:
+      - .env
+    ports:
+      - "${PORT:-8012}:8012"
+    restart: unless-stopped
+
+networks:
+  default:
+    name: platform
+    external: true

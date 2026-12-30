@@ -1,0 +1,10 @@
+meta {
+  name: Readiness (DB + worker heartbeat)
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/ready
+  auth: none
+}

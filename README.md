@@ -62,6 +62,7 @@ Uses env-driven port (`PORT`, default 8012) and joins the external
 - `src/app/db/` - db engine/session
 - `src/app/modules/` - feature modules (router/service/repository)
 - `tests/` - unit/integration tests
+- `api-collection/` - Bruno collection (admin auth/apps/keys/config, OCR data API, health)
 
 ## Docs
 

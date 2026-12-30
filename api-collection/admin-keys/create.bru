@@ -1,0 +1,29 @@
+meta {
+  name: Create API key
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/applications/{{applicationId}}/keys
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "name": "primary",
+    "rate_limit_per_minute": 60,
+    "max_pages": 20
+  }
+}
+
+vars:post-response {
+  apiKeyId: res.body.data.id
+  appKey: res.body.data.key
+}

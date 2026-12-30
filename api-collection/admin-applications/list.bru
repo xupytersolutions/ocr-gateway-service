@@ -1,0 +1,14 @@
+meta {
+  name: List applications
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/applications
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}

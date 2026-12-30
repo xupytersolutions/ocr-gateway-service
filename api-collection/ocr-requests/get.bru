@@ -1,0 +1,14 @@
+meta {
+  name: Get OCR request (Bearer API key)
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/v1/ocr/requests/{{requestId}}
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{appKey}}
+}

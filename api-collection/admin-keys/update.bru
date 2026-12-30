@@ -1,0 +1,23 @@
+meta {
+  name: Update API key
+  type: http
+  seq: 9
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/admin/applications/{{applicationId}}/keys/{{apiKeyId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "name": "primary-renamed",
+    "rate_limit_per_minute": 120
+  }
+}

@@ -1,0 +1,33 @@
+meta {
+  name: Create OCR request (Bearer API key)
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/ocr/requests
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{appKey}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "source_type": "base64",
+    "content_base64": "aGVsbG8gd29ybGQ=",
+    "filename": "hello.txt",
+    "idempotency_key": "demo-001",
+    "mode": "sync"
+  }
+}
+
+vars:post-response {
+  requestId: res.body.data.id
+}

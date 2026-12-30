@@ -1,0 +1,14 @@
+meta {
+  name: List API keys
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/applications/{{applicationId}}/keys
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}

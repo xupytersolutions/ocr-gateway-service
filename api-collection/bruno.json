@@ -1,0 +1,10 @@
+{
+  "version": "1",
+  "name": "OCR Gateway Service",
+  "type": "collection",
+  "defaultEnvironment": "Local",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ]
+}

@@ -62,6 +62,7 @@ Uses env-driven port (`PORT`, default 8012) and joins the external
 - `src/app/db/` - db engine/session
 - `src/app/modules/` - feature modules (router/service/repository)
 - `tests/` - unit/integration tests
+- `api-collection/` - Bruno collection (admin auth/apps/keys/config, OCR data API, health)
 
 ## Docs
 
@@ -71,6 +72,11 @@ Uses env-driven port (`PORT`, default 8012) and joins the external
 
 ## Endpoints
 
-- `GET /health` - liveness
-- `GET /ready` - readiness (DB check; 503 on failure)
-- `GET /api/v1/*` - business API (prefix via `API_PREFIX`)
+- `GET /health` - liveness (process-only, no DB/model load)
+- `GET /ready` - readiness (DB + fresh worker heartbeat; 503 on failure)
+- `POST /api/v1/admin/auth/bootstrap` / `login` / `logout`, `GET /api/v1/admin/auth/me` - admin cookie session + CSRF
+- `/api/v1/admin/applications`, `/api/v1/admin/applications/{id}/keys`, `/api/v1/admin/config` - admin CRUD (CSRF required)
+- `POST /api/v1/ocr/requests`, `GET /api/v1/ocr/requests/{id}` - data API (Bearer API key); idempotent submission stub
+
+Run migrations with `make db-migrate`; run the worker with `make worker`
+(separate process, `MALLOC_ARENA_MAX`/ORT thread caps, 2GB compose limit).

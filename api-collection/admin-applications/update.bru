@@ -1,0 +1,23 @@
+meta {
+  name: Update application
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/admin/applications/{{applicationId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-CSRF-Token: {{csrfToken}}
+}
+
+body:json {
+  {
+    "name": "billing-prod",
+    "is_active": true
+  }
+}

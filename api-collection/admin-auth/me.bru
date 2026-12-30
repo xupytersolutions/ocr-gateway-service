@@ -1,0 +1,14 @@
+meta {
+  name: Current admin
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/auth/me
+  auth: none
+}
+
+vars:post-response {
+  csrfToken: res.body.meta.csrfToken
+}

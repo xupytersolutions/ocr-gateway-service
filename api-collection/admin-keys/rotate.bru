@@ -1,0 +1,19 @@
+meta {
+  name: Rotate API key
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/applications/{{applicationId}}/keys/{{apiKeyId}}/rotate
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}
+
+vars:post-response {
+  apiKeyId: res.body.data.id
+  appKey: res.body.data.key
+}

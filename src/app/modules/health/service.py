@@ -1,11 +1,12 @@
 import asyncio
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import settings
+from app.db.models.ocr import WorkerHeartbeat
 
 _started_at = time.monotonic()
 
@@ -42,8 +43,41 @@ async def _check_database() -> dict[str, object]:
     }
 
 
+async def _check_worker_heartbeat() -> dict[str, object]:
+    started = time.monotonic()
+    status = "fail"
+    detail = "no fresh worker heartbeat"
+    engine = create_async_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        async with asyncio.timeout(2):
+            async with engine.connect() as conn:
+                cutoff = datetime.now(UTC) - timedelta(
+                    seconds=settings.worker_heartbeat_ttl_seconds
+                )
+                result = await conn.execute(
+                    select(WorkerHeartbeat.last_heartbeat_at)
+                    .where(WorkerHeartbeat.last_heartbeat_at >= cutoff)
+                    .order_by(WorkerHeartbeat.last_heartbeat_at.desc())
+                    .limit(1)
+                )
+                row = result.first()
+                if row is not None:
+                    status = "ok"
+                    detail = "worker heartbeat fresh"
+    except Exception:
+        detail = "heartbeat check failed"
+    finally:
+        await engine.dispose()
+    return {
+        "name": "worker",
+        "status": status,
+        "detail": detail,
+        "latencyMs": int((time.monotonic() - started) * 1000),
+    }
+
+
 async def readiness_payload() -> tuple[dict[str, object], int]:
-    checks = [await _check_database()]
+    checks = [await _check_database(), await _check_worker_heartbeat()]
     ok = all(check["status"] == "ok" for check in checks)
     payload: dict[str, object] = {
         "status": "ok" if ok else "degraded",

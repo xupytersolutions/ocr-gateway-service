@@ -1,0 +1,14 @@
+meta {
+  name: List runtime config
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/config
+  auth: none
+}
+
+headers {
+  X-CSRF-Token: {{csrfToken}}
+}

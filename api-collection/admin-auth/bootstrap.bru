@@ -1,0 +1,27 @@
+meta {
+  name: Bootstrap first admin
+  type: http
+  seq: 0
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/auth/bootstrap
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "{{adminEmail}}",
+    "password": "{{adminPassword}}",
+    "bootstrap_token": "{{bootstrapToken}}"
+  }
+}
+
+vars:post-response {
+  csrfToken: res.body.meta.csrfToken
+}

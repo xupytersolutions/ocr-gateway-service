@@ -76,7 +76,7 @@ Uses env-driven port (`PORT`, default 8012) and joins the external
 - `GET /ready` - readiness (DB + fresh worker heartbeat; 503 on failure)
 - `POST /api/v1/admin/auth/bootstrap` / `login` / `logout`, `GET /api/v1/admin/auth/me` - admin cookie session + CSRF
 - `/api/v1/admin/applications`, `/api/v1/admin/applications/{id}/keys`, `/api/v1/admin/config` - admin CRUD (CSRF required)
-- `POST /api/v1/ocr/requests`, `GET /api/v1/ocr/requests/{id}` - data API (Bearer API key); idempotent submission stub
+- `POST /api/v1/ocr/requests` (base64/URL) and `POST /api/v1/ocr/requests/upload` (multipart), `GET /api/v1/ocr/requests/{id}` - data API (Bearer API key); sync mode waits for the worker (timeout converts to async with `webhook_url`, else typed `OCR_TIMEOUT`), async queues a job; idempotent via `(application_id, idempotency_key)`
 
 Run migrations with `make db-migrate`; run the worker with `make worker`
 (separate process, `MALLOC_ARENA_MAX`/ORT thread caps, 2GB compose limit).

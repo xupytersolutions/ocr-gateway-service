@@ -27,6 +27,13 @@ a functionality reference only.
   `0001_initial_platform`). Admin cookie+CSRF auth, Bearer-key data
   auth with per-key rate limiting and SSRF-guarded URL ingest;
   API/worker split with heartbeat-gated `/ready`.
+- Sync OCR core (XUP-180): provider contract/factory in
+  `modules/ocr/`, RapidOCR + fake adapters in
+  `infrastructure/ocr/providers/`, PyMuPDF ingest, probe-triggered
+  preprocessing ladder (deskew → bilateral+CLAHE grayscale →
+  upscale; best attempt by avg score), column-aware layout.
+  API enqueues job + temp file and (sync) polls the worker
+  result; the worker owns all model loading.
 - [ocr](modules/ocr/overview.md) — requirements,
   [decisions](modules/ocr/decisions.md) (RapidOCR-first provider
   factory, table builder, rejected alternatives),

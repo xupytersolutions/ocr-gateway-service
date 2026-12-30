@@ -1,0 +1,21 @@
+meta {
+  name: Upload OCR request (Bearer API key)
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/v1/ocr/requests/upload
+  body: multipart-form
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{appKey}}
+}
+
+body:multipart-form {
+  file: @file(/path/to/document.pdf)
+  mode: sync
+  profile: auto
+}

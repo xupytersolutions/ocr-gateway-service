@@ -1,0 +1,37 @@
+# Architecture
+
+OCR Gateway Service (`prj_ocr-gateway-service-ctzgd1`, Linear
+`P-XUP-17`): provider-agnostic OCR (text, layout, tables) over
+HTTP, sync or async with webhooks, for Xupyter-internal consumers.
+Polyrepo FastAPI service on the KB stack; legacy `ocr-service` is
+a functionality reference only.
+
+## System context
+
+- **Consumers:** internal applications with an application API key.
+- **Admin:** cookie session + CSRF (bootstrap-first-admin),
+  applications/keys/config/providers/requests — same pattern as
+  the ai/email/storage gateways, designed for the unified
+  Platform Admin console.
+- **Data:** PostgreSQL (fresh schema, JSONB payloads), temp file
+  storage (never document bytes in the DB), async job + webhook
+  tables claimed by the worker.
+- **Processes:** API (no models) + worker (all ONNX inference),
+  per `docs/modules/ocr/decisions.md` D7.
+
+## Modules
+
+- [ocr](modules/ocr/overview.md) — requirements,
+  [decisions](modules/ocr/decisions.md) (RapidOCR-first provider
+  factory, table builder, rejected alternatives),
+  [benchmark report](benchmarks/ocr-benchmark-report.md)
+  (all engine/table experiments, <2 GB budget evidence).
+
+## Principles
+
+- KB conventions govern structure: router → service → repository,
+  providers behind factory contracts in
+  `src/infrastructure/ocr/providers/`, `{data, meta}` envelope,
+  central error registry, `/health` + `/ready`.
+- Budgets are architectural constraints, not tuning: worker peak
+  RSS < 2 GB, sync p95 < 2 s for single-page images.

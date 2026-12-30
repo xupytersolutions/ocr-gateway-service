@@ -24,7 +24,7 @@ stack; legacy `ocr-service` is a functionality reference only.
 
 - Python 3.12, FastAPI, Pydantic v2
 - PostgreSQL + SQLAlchemy 2 async + asyncpg, Alembic migrations
-- OnnxTR/Tesseract provider adapters, OpenCV preprocessing, TATR tables
+- RapidOCR (PP-OCRv6 ONNX) provider adapters via factory, OpenCV preprocessing ladder, SLANet-plus table builder
 - uv package manager, Makefile tasks, Ruff, Pyright strict, pytest
 
 ## Setup
@@ -62,6 +62,12 @@ Uses env-driven port (`PORT`, default 8012) and joins the external
 - `src/app/db/` - db engine/session
 - `src/app/modules/` - feature modules (router/service/repository)
 - `tests/` - unit/integration tests
+
+## Docs
+
+- Architecture: `docs/architecture.md`
+- OCR module: `docs/modules/ocr/` (requirements, overview, decisions)
+- Benchmarks: `docs/benchmarks/ocr-benchmark-report.md`
 
 ## Endpoints
 

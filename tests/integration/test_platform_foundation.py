@@ -88,28 +88,34 @@ def test_app_key_and_authenticated_ocr_request(client: TestClient) -> None:
     )
     assert denied.status_code == 401
 
+    tiny_png = (
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwA"
+        "EhQGAhKmMIQAAAABJRU5ErkJggg=="
+    )
     ok = client.post(
         "/api/v1/ocr/requests",
         json={
             "source_type": "base64",
-            "content_base64": "aGVsbG8=",
-            "filename": "hello.txt",
+            "content_base64": tiny_png,
+            "filename": "tiny.png",
             "idempotency_key": "idem-1",
+            "mode": "async",
         },
         headers={"Authorization": f"Bearer {raw_key}"},
     )
     assert ok.status_code == 201
     body = ok.json()["data"]
-    assert body["status"] == "accepted"
+    assert body["status"] == "queued"
     req_id = body["id"]
 
     again = client.post(
         "/api/v1/ocr/requests",
         json={
             "source_type": "base64",
-            "content_base64": "aGVsbG8=",
-            "filename": "hello.txt",
+            "content_base64": tiny_png,
+            "filename": "tiny.png",
             "idempotency_key": "idem-1",
+            "mode": "async",
         },
         headers={"Authorization": f"Bearer {raw_key}"},
     )

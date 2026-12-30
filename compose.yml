@@ -8,6 +8,8 @@ services:
     ports:
       - "${PORT:-8012}:${PORT:-8012}"
     command: ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8012} --app-dir src"]
+    volumes:
+      - ocr-temp:/var/tmp/ocr-gateway-service
     networks:
       - platform
 
@@ -21,9 +23,14 @@ services:
       ORT_INTRA_OP_THREADS: "${ORT_INTRA_OP_THREADS:-2}"
       ORT_INTER_OP_THREADS: "${ORT_INTER_OP_THREADS:-1}"
     mem_limit: 2g
+    volumes:
+      - ocr-temp:/var/tmp/ocr-gateway-service
     networks:
       - platform
 
 networks:
   platform:
     external: true
+
+volumes:
+  ocr-temp:

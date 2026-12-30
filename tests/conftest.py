@@ -38,7 +38,7 @@ from app.main import app  # noqa: E402
 def client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[TestClient]:
     db_path = tmp_path / "test.db"
     db_url = f"sqlite+aiosqlite:///{db_path}"
-    engine = create_async_engine(db_url)
+    engine = create_async_engine(db_url, connect_args={"timeout": 30})
     session_local = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
 
     async def init_models() -> None:
@@ -51,8 +51,14 @@ def client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[TestClie
 
     asyncio.run(init_models())
     monkeypatch.setattr(settings, "database_url", db_url)
+    monkeypatch.setattr(settings, "ocr_provider", "fake")
+    monkeypatch.setattr(settings, "ocr_temp_dir", str(tmp_path / "ocr-temp"))
+    monkeypatch.setattr(settings, "sync_timeout_seconds", 10.0)
+    monkeypatch.setattr(settings, "sync_poll_interval_seconds", 0.05)
+    monkeypatch.setattr(settings, "pdf_dpi", 72)
     app.dependency_overrides[get_db_session] = override_db
     with TestClient(app) as test_client:
+        test_client.session_factory = session_local  # type: ignore[attr-defined]
         yield test_client
     app.dependency_overrides.clear()
     asyncio.run(engine.dispose())

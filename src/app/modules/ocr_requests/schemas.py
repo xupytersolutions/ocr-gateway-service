@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.modules.ocr.types import Profile
+
 
 class OcrCreateRequest(BaseModel):
     source_type: Literal["base64", "url"] = "base64"
@@ -11,6 +13,8 @@ class OcrCreateRequest(BaseModel):
     idempotency_key: str | None = Field(default=None, max_length=200)
     webhook_url: str | None = None
     mode: Literal["sync", "async"] = "sync"
+    profile: Profile = "auto"
+    language_hint: str | None = Field(default=None, max_length=32)
 
 
 class OcrRequestOut(BaseModel):
@@ -18,3 +22,7 @@ class OcrRequestOut(BaseModel):
     status: str
     mode: str
     application_id: str
+    idempotency_key: str | None = None
+    filename: str | None = None
+    error: dict[str, object] | None = None
+    result: dict[str, object] | None = None

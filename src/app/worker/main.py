@@ -65,10 +65,19 @@ async def run_worker() -> None:
             }
         },
     )
-    try:
+
+    async def heartbeat_loop() -> None:
         while True:
-            await _beat(worker_id, "idle")
+            await _beat(worker_id, "ready")
             await asyncio.sleep(settings.worker_heartbeat_interval_seconds)
+
+    from app.worker.processor import run_loop
+
+    try:
+        await asyncio.gather(
+            heartbeat_loop(),
+            run_loop(SessionLocal, worker_id),
+        )
     finally:
         async with SessionLocal() as session:
             await session.execute(

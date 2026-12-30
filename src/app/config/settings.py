@@ -52,6 +52,17 @@ class Settings(BaseSettings):
     url_fetch_max_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
     url_allow_http: bool = False
 
+    # OCR provider / pipeline
+    ocr_provider: str = "rapidocr"
+    ocr_temp_dir: str = "/var/tmp/ocr-gateway-service"
+    temp_ttl_seconds: int = Field(default=3600, gt=0)
+    sync_timeout_seconds: float = Field(default=55.0, gt=0)
+    sync_poll_interval_seconds: float = Field(default=0.2, gt=0)
+    pdf_dpi: int = Field(default=250, ge=200, le=300)
+    ocr_confidence_threshold: float = Field(default=0.85, ge=0, le=1)
+    ocr_skew_threshold_degrees: float = Field(default=0.5, ge=0)
+    rapidocr_rec_medium_model_path: str | None = None
+
     @field_validator("app_env")
     @classmethod
     def validate_app_env(cls, value: str) -> str:
@@ -76,6 +87,22 @@ class Settings(BaseSettings):
         if value not in allowed:
             raise ValueError(f"log_format must be one of {sorted(allowed)}")
         return value
+
+    @field_validator("rapidocr_rec_medium_model_path", mode="before")
+    @classmethod
+    def empty_medium_path_is_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("ocr_provider")
+    @classmethod
+    def validate_ocr_provider(cls, value: str) -> str:
+        allowed = {"rapidocr", "fake"}
+        normalized = value.strip().lower()
+        if normalized not in allowed:
+            raise ValueError(f"ocr_provider must be one of {sorted(allowed)}")
+        return normalized
 
     @field_validator("log_destination")
     @classmethod

@@ -27,6 +27,30 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool
     rate_limit_requests: int = Field(gt=0)
     rate_limit_window_seconds: int = Field(gt=0)
+    bootstrap_token: str = Field(min_length=16)
+
+    # Admin session
+    session_cookie_name: str = "ogs_admin_session"
+    csrf_cookie_name: str = "ogs_csrf"
+    csrf_header_name: str = "X-CSRF-Token"
+    session_ttl_hours: int = Field(default=12, gt=0)
+    cookie_secure: bool = False
+
+    # Worker / runtime guardrails
+    worker_id: str = "worker-1"
+    worker_heartbeat_interval_seconds: int = Field(default=10, gt=0)
+    worker_heartbeat_ttl_seconds: int = Field(default=30, gt=0)
+    ocr_max_concurrency: int = Field(default=2, gt=0)
+    ort_intra_op_threads: int = Field(default=2, gt=0)
+    ort_inter_op_threads: int = Field(default=1, gt=0)
+    malloc_arena_max: int = Field(default=2, gt=0)
+
+    # Upload / SSRF
+    max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
+    max_pdf_pages: int = Field(default=20, gt=0)
+    url_fetch_timeout_seconds: int = Field(default=10, gt=0)
+    url_fetch_max_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
+    url_allow_http: bool = False
 
     @field_validator("app_env")
     @classmethod

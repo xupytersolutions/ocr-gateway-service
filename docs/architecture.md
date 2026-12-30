@@ -21,6 +21,12 @@ a functionality reference only.
 
 ## Modules
 
+- Platform foundation (XUP-177): `admins`/`admin_sessions`,
+  `applications`/`api_keys`, `config`, `ocr_requests`/`jobs`/
+  `webhook_deliveries`, `worker_heartbeats` (Alembic
+  `0001_initial_platform`). Admin cookie+CSRF auth, Bearer-key data
+  auth with per-key rate limiting and SSRF-guarded URL ingest;
+  API/worker split with heartbeat-gated `/ready`.
 - [ocr](modules/ocr/overview.md) — requirements,
   [decisions](modules/ocr/decisions.md) (RapidOCR-first provider
   factory, table builder, rejected alternatives),

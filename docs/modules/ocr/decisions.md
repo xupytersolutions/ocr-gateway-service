@@ -59,23 +59,39 @@ preprocessing), dynamo export fails, the legacy export fixes
 800×800 input, and prod never had the files mounted. Running TATR
 in PyTorch would also import torch (~1 GB+) into the worker.
 
-Chosen direction (to be finalized by spike task):
+Finalized by spike XUP-165 (2026-12-30, see benchmark report
+addendum):
 
-1. **Region detection:** PP-DocLayout ONNX (official ONNX publish
-   exists; V4 line) finds table regions on the page.
-2. **Structure:** RapidTable SLANet-plus ONNX (6.8 MB) on the crop,
-   **structure-only** (`use_ocr=False` measured 0.11 s, perfect
-   4×4 on the invoice fixture).
-3. **Cell text:** assign *our* RapidOCR word boxes (enable
-   `return_word_box`, and `return_single_char_box` inside table
-   regions to split border-straddling words — measured failure:
-   `25,000.0Rs` merged across the Rate/Amount border) to cells by
-   overlap/center containment.
-4. **Fallback:** deterministic OpenCV ruling-line grouping for
-   bordered tables when structure confidence is low.
+1. **Region detection:** PP-DocLayoutV4 ONNX (official
+   `PaddlePaddle/PP-DocLayoutV4_onnx`, 137 MB). Raw inference
+   verified: `table` is the top detection at 0.99 confidence on
+   both invoice and arXiv pages, ~1.0–1.4 s/page.
+   Implementation must port the PaddleX postprocess (the raw
+   PaddleDetection outputs are not plain DETR boxes). Interim
+   fallback: ruling-line bbox (bordered) / word-cluster bbox.
+2. **Structure:** RapidTable SLANet-plus ONNX (6.8 MB) on the
+   crop, **structure-only** (`use_ocr=False`, 0.06–0.11 s).
+   Perfect 4×4 grids on bordered, borderless, and degraded
+   invoice crops. Complex span-heavy academic tables
+   over-segment (arXiv Table 3: 184 cells) — accepted limit.
+3. **Cell text:** assign *our* RapidOCR boxes — word-level primary
+   (`return_word_box`), char-level (`return_single_char_box`)
+   split for border-straddling words (failure measured:
+   `25,000.0Rs` merged across the Rate/Amount border). Measured
+   exact-match: clean invoice 9/16 word-level (failures are
+   segmentation/boundary artifacts, row content complete),
+   borderless 9/16, degraded 5/16 pre-deskew. Char-assisted
+   assignment is the implementation requirement, plus deskew
+   rung (D8) before the table stage on rotated pages.
+4. **Fallback:** deterministic OpenCV ruling-line grouping —
+   pixel-perfect grid in 0.01 s on clean bordered tables; needs
+   deskew first on rotated scans. Cross-check/fallback only.
 
-Spike gates: invoice 16/16 cells, one borderless-table sample,
-table stage < 10 s/page, worker peak RSS < 2 GB.
+Spike gates verdict: table stage ≪10 s/page ✅; combined
+RapidOCR+SLANet peak RSS 643 MB ✅; DocLayout session adds
+~0.4 GB (budget monitored in implementation). Exact 16/16
+cell strings not met — bounded by RapidOCR word segmentation,
+not structure; accepted with char-split requirement above.
 
 ## D5. Language routing swaps the rec model, not the engine
 

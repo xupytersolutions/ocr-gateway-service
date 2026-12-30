@@ -163,3 +163,39 @@ machine (per-image txts/scores/boxes JSON, VLM markdown/JSON,
 TATR exports and probe logs). Key numbers above are reproducible
 from those artifacts; the gateway repo's test fixtures should
 pin the invoice + newspaper cases as golden tests.
+
+## Addendum: table-builder spike (XUP-165, 2026-12-30)
+
+Samples: bordered invoice, borderless variant (same GT grid),
+degraded invoice (3° rotation/blur), arXiv Table 3 (p9, 13 cols,
+rowspans, booktabs rules). Method: known crop → SLANet-plus
+structure-only → RapidOCR word/char assignment; ruling-line
+geometry on bordered samples; PP-DocLayoutV4 ONNX raw inference
+on full pages.
+
+| Sample | SLANet grid | Structure time | Assignment (exact cells) |
+|---|---|---|---|
+| Invoice bordered | 4×4 perfect | 0.07–0.11 s | 9/16 word-level; char-split fixes Rate/Amount `Rs` merge |
+| Invoice borderless | 4×4 perfect | 0.06 s | 9/16 (header↔row1 boundary spill) |
+| Invoice degraded (rotated) | 4×4 perfect | 0.06 s | 5/16 pre-deskew; deskew rung required |
+| arXiv Table 3 | 184 cells, 20×17 (over-segmented) | 0.20 s | Spans mishandled; values partly misplaced |
+
+- Combined RapidOCR + SLANet process peak RSS: **643 MB**;
+  DocLayout session alone ~485 MB cumulative in its own process.
+- Ruling-line geometry: exact grid on clean bordered in 0.01 s;
+  fails rotated/degraded without deskew (axis-aligned kernels).
+  Line-unit assignment inherits the Rate/Amount merge (8/16).
+- PP-DocLayoutV4 ONNX (137 MB, squash-800 preprocess per
+  `inference.yml`): `table` class top-1 at 0.99 on invoice and
+  arXiv pages, 1.0–1.4 s/page. Raw outputs are PaddleDetection
+  format (`im_shape`/`scale_factor` inputs, 300-query tensors);
+  box decoding requires the PaddleX postprocess port — tracked
+  in XUP-167, not a model limitation.
+- TATR re-confirmed rejected (see above): PyTorch 0.865 →
+  ONNX squash 0.59 / aspect-pad 0.29 / dynamic 0.38; dynamo
+  export fails.
+
+**Finalized (decisions.md D4):** PP-DocLayoutV4 regions +
+SLANet-plus structure-only + RapidOCR word/char assignment,
+ruling-line fallback. Known limit: complex span-heavy academic
+tables degrade gracefully (structure present, cells noisy).

@@ -7,7 +7,9 @@ services:
       - .env
     ports:
       - "${PORT:-8012}:${PORT:-8012}"
-    command: ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8012} --app-dir src"]
+    command: ["sh", "-c", ".venv/bin/uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8012} --app-dir src"]
+    environment:
+      PYTHONPATH: /app/src
     restart: unless-stopped
     volumes:
       - ocr-temp:/var/tmp/ocr-gateway-service
@@ -18,7 +20,7 @@ services:
     image: ${IMAGE_REGISTRY:-ghcr.io/xupytersolutions}/ocr-gateway-service:${IMAGE_TAG:-prod}
     env_file:
       - .env
-    command: ["python", "-m", "app.worker.main"]
+    command: ["sh", "-c", "PYTHONPATH=/app/src exec .venv/bin/python -m app.worker.main"]
     environment:
       MALLOC_ARENA_MAX: "${MALLOC_ARENA_MAX:-2}"
       ORT_INTRA_OP_THREADS: "${ORT_INTRA_OP_THREADS:-2}"

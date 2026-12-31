@@ -25,6 +25,7 @@ on KB conventions (see `decisions.md`). Benchmark gates come from
 |---|---|---|
 | FR-01 | Submit a document (PDF/image) via base64, URL, or multipart upload; formats PDF/PNG/JPEG/BMP/TIFF; per-application size/page limits (DB-configurable) | P0 |
 | FR-02 | Synchronous processing returning text, per-page results, layout blocks, tables, detected language, warnings, and processing metadata (provider, model, timings, attempts) | P0 |
+| FR-02a | Response projections (no re-OCR): `response_format=full|text|markdown|lines` (POST, default `full`) and `GET ?format=` project the stored canonical result; `text` is layout-preserving (bbox-positioned) for direct LLM use, `markdown` renders GFM tables, `lines` returns flat line records with bbox | P1 |
 | FR-03 | Asynchronous processing: queued job, status polling by request id, HMAC-signed webhook delivery with independent retries and dead-letter state | P0 |
 | FR-04 | Sync soft-timeout with `webhook_url` auto-converts to async; without webhook it hard-fails with a typed timeout error | P1 |
 | FR-05 | Idempotent submission: DB-unique `(application_id, idempotency_key)` plus content-hash dedupe; duplicate webhook/job delivery never double-processes | P0 |

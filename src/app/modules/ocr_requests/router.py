@@ -1,14 +1,14 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.auth import ApiPrincipal, get_api_principal
 from app.db.session import get_db_session
 from app.modules.ocr.errors import OcrBadRequestError
-from app.modules.ocr_requests.schemas import OcrCreateRequest
+from app.modules.ocr_requests.schemas import OcrCreateRequest, ResponseFormat
 from app.modules.ocr_requests.service import get_request, submit_bytes, submit_request
 
 router = APIRouter(prefix="/ocr/requests", tags=["ocr"])
@@ -33,6 +33,7 @@ async def upload_ocr_request(
     mode: Annotated[Literal["sync", "async"], Form()] = "sync",
     profile: Annotated[Literal["auto", "none"], Form()] = "auto",
     language_hint: Annotated[str | None, Form()] = None,
+    response_format: Annotated[ResponseFormat, Form()] = "full",
 ) -> dict[str, object]:
     max_bytes = principal.api_key.max_file_size_bytes or settings.max_upload_bytes
     content = await file.read()
@@ -49,6 +50,7 @@ async def upload_ocr_request(
         mode=mode,
         profile=profile,
         language_hint=language_hint,
+        response_format=response_format,
     )
 
 
@@ -57,5 +59,6 @@ async def get_ocr_request(
     request_id: UUID,
     principal: Annotated[ApiPrincipal, Depends(get_api_principal)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
+    format: Annotated[ResponseFormat, Query()] = "full",
 ) -> dict[str, object]:
-    return await get_request(db, principal, request_id)
+    return await get_request(db, principal, request_id, response_format=format)

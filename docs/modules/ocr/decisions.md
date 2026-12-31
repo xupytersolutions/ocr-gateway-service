@@ -149,6 +149,18 @@ per-key page/size limits. A native-text-layer fast path for
 digital PDFs is a pipeline routing decision for the page router,
 not a separate engine.
 
+## XUP-194 response projections (2026-12-31)
+
+- Added `response_format=full|text|markdown|lines` (POST, default `full`,
+  backward-compatible) and `GET /api/v1/ocr/requests/{id}?format=...`.
+- Projection is applied at read/response time over the stored canonical
+  `result_json` (no re-OCR, no schema change). Webhook payloads remain `full`.
+- `text` renders a layout-preserving monospace view from line bboxes (positioned
+  columns/totals, page separators) for direct LLM consumption.
+- `markdown` renders layout blocks as paragraphs (line breaks preserved) and
+  tables as GFM.
+- `lines` returns flat reading-order records with `page,index,text,confidence,bbox`.
+
 ## XUP-178 implementation notes (2026-12-31)
 
 - **Queue reliability.** Claim stays `FOR UPDATE SKIP LOCKED`; the worker

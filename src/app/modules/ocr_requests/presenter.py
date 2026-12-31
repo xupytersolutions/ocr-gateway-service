@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from app.db.models.ocr import OcrRequest
+from app.modules.ocr.serializers import project_result
 
 
-def request_out(row: OcrRequest) -> dict[str, object]:
+def request_out(row: OcrRequest, *, response_format: str = "full") -> dict[str, object]:
+    result = row.result if isinstance(row.result, dict) else None
     return {
         "id": str(row.id),
         "status": row.status,
@@ -12,5 +14,5 @@ def request_out(row: OcrRequest) -> dict[str, object]:
         "idempotency_key": row.idempotency_key,
         "filename": row.filename,
         "error": row.error,
-        "result": row.result,
+        "result": project_result(result, response_format),
     }

@@ -73,6 +73,7 @@ async def _wait_for_completion(
     has_webhook: bool,
     idempotent: bool = False,
     deduped_by: str | None = None,
+    response_format: str = "full",
 ) -> dict[str, object]:
     deadline = time.monotonic() + settings.sync_timeout_seconds
     current = row
@@ -83,7 +84,7 @@ async def _wait_for_completion(
     if deduped_by is not None:
         meta["deduped_by"] = deduped_by
     if current.status == "completed":
-        return {"data": request_out(current), "meta": meta}
+        return {"data": request_out(current, response_format=response_format), "meta": meta}
     if current.status == "failed":
         error = current.error or {}
         code = str(error.get("code", "PROVIDER_ERROR"))
@@ -92,7 +93,7 @@ async def _wait_for_completion(
         raise AppError(code=code, message=message, status_code=status_code)
     if has_webhook:
         meta["async_converted"] = True
-        return {"data": request_out(current), "meta": meta}
+        return {"data": request_out(current, response_format=response_format), "meta": meta}
     raise OcrTimeoutError()
 
 
@@ -108,6 +109,7 @@ async def submit_bytes(
     mode: Literal["sync", "async"],
     profile: str = "auto",
     language_hint: str | None = None,
+    response_format: str = "full",
 ) -> dict[str, object]:
     max_bytes = principal.api_key.max_file_size_bytes or settings.max_upload_bytes
     if len(content) > max_bytes:
@@ -139,12 +141,20 @@ async def submit_bytes(
                     existing,
                     has_webhook=bool(existing.webhook_url),
                     idempotent=True,
+                    response_format=response_format,
                 )
             if mode == "sync" and existing.status == "failed":
                 return await _wait_for_completion(
-                    session, existing, has_webhook=False, idempotent=True
+                    session,
+                    existing,
+                    has_webhook=False,
+                    idempotent=True,
+                    response_format=response_format,
                 )
-            return {"data": request_out(existing), "meta": {"idempotent": True}}
+            return {
+                "data": request_out(existing, response_format=response_format),
+                "meta": {"idempotent": True},
+            }
     else:
         duplicate = await dedupe.find_content_duplicate(
             session,
@@ -161,9 +171,10 @@ async def submit_bytes(
                     has_webhook=bool(duplicate.webhook_url),
                     idempotent=True,
                     deduped_by="content_hash",
+                    response_format=response_format,
                 )
             return {
-                "data": request_out(duplicate),
+                "data": request_out(duplicate, response_format=response_format),
                 "meta": {"idempotent": True, "deduped_by": "content_hash"},
             }
 
@@ -206,11 +217,19 @@ async def submit_bytes(
                 "IDEMPOTENCY_CONFLICT",
                 "Idempotency key was already used with different content",
             ) from None
-        return {"data": request_out(found), "meta": {"idempotent": True}}
+        return {
+            "data": request_out(found, response_format=response_format),
+            "meta": {"idempotent": True},
+        }
 
     if mode == "async":
-        return {"data": request_out(row), "meta": {"idempotent": False}}
-    return await _wait_for_completion(session, row, has_webhook=bool(webhook_url))
+        return {
+            "data": request_out(row, response_format=response_format),
+            "meta": {"idempotent": False},
+        }
+    return await _wait_for_completion(
+        session, row, has_webhook=bool(webhook_url), response_format=response_format
+    )
 
 
 async def submit_request(
@@ -229,13 +248,18 @@ async def submit_request(
         mode=payload.mode,
         profile=payload.profile,
         language_hint=payload.language_hint,
+        response_format=payload.response_format,
     )
 
 
 async def get_request(
-    session: AsyncSession, principal: ApiPrincipal, request_id: UUID
+    session: AsyncSession,
+    principal: ApiPrincipal,
+    request_id: UUID,
+    *,
+    response_format: str = "full",
 ) -> dict[str, object]:
     row = await repository.get_request(session, request_id, principal.application.id)
     if row is None:
         raise NotFoundError("OCR request not found")
-    return {"data": request_out(row), "meta": {}}
+    return {"data": request_out(row, response_format=response_format), "meta": {}}

@@ -11,7 +11,7 @@ class OcrCreateRequest(BaseModel):
     source_url: str | None = None
     filename: str | None = Field(default=None, max_length=512)
     idempotency_key: str | None = Field(default=None, max_length=200)
-    webhook_url: str | None = None
+    webhook_url: str | None = Field(default=None, max_length=2048)
     mode: Literal["sync", "async"] = "sync"
     profile: Profile = "auto"
     language_hint: str | None = Field(default=None, max_length=32)

@@ -2,7 +2,7 @@
 title: OCR module overview
 created: 2026-12-30
 created_by: agent
-updated: 2026-12-30
+updated: 2026-12-31
 updated_by: agent
 ---
 
@@ -52,7 +52,12 @@ Submit ─► Ingest & validate ─► Page probe/route ─► Preprocess ladder
   `FOR UPDATE SKIP LOCKED` + lease/heartbeat by the worker;
   retries with jittered backoff; webhook deliveries tracked in
   their own table (HMAC-SHA256, timestamp tolerance, dead state),
-  plus a reconciler sweep for stuck jobs.
+  plus a reconciler sweep for stuck jobs. Terminal transitions are
+  lease-fenced, so a reclaimed job never commits twice. Submission
+  dedupe is the unique idempotency key (409 on key/content mismatch)
+  plus content-hash collapse for identical active/recent requests.
+  Outbound event envelope, headers and signature verification:
+  [`webhooks.md`](./webhooks.md).
 - **Processes:** API container (auth, validation, admin) and
   worker container/process (all model loading) — see D7
   guardrails. `/health` is process-only; `/ready` checks DB +

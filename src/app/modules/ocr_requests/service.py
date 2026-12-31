@@ -11,29 +11,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.auth import ApiPrincipal
-from app.core.errors import AppError, NotFoundError
-from app.core.ssrf import validate_public_http_url
+from app.core.errors import AppError, ConflictError, NotFoundError
+from app.core.ssrf import validate_http_url_syntax, validate_public_http_url
 from app.db.models.ocr import OcrRequest
 from app.modules.ocr import storage
 from app.modules.ocr.errors import OcrBadRequestError, OcrTimeoutError
 from app.modules.ocr.ingest import assert_pdf_page_limit, detect_format, extension_for
-from app.modules.ocr_requests import repository
+from app.modules.ocr.languages import normalize_language_hint
+from app.modules.ocr_requests import dedupe, repository
+from app.modules.ocr_requests.presenter import request_out
 from app.modules.ocr_requests.schemas import OcrCreateRequest
 
 _TERMINAL = {"completed", "failed"}
-
-
-def request_out(row: OcrRequest) -> dict[str, object]:
-    return {
-        "id": str(row.id),
-        "status": row.status,
-        "mode": row.mode,
-        "application_id": str(row.application_id),
-        "idempotency_key": row.idempotency_key,
-        "filename": row.filename,
-        "error": row.error,
-        "result": row.result,
-    }
 
 
 async def _fetch_url(url: str) -> bytes:
@@ -78,15 +67,23 @@ def _validate_document(content: bytes, *, max_pages: int) -> str:
 
 
 async def _wait_for_completion(
-    session: AsyncSession, row: OcrRequest, *, has_webhook: bool
+    session: AsyncSession,
+    row: OcrRequest,
+    *,
+    has_webhook: bool,
+    idempotent: bool = False,
+    deduped_by: str | None = None,
 ) -> dict[str, object]:
     deadline = time.monotonic() + settings.sync_timeout_seconds
     current = row
     while current.status not in _TERMINAL and time.monotonic() < deadline:
         await asyncio.sleep(settings.sync_poll_interval_seconds)
         await session.refresh(current)
+    meta: dict[str, object] = {"idempotent": idempotent}
+    if deduped_by is not None:
+        meta["deduped_by"] = deduped_by
     if current.status == "completed":
-        return {"data": request_out(current), "meta": {"idempotent": False}}
+        return {"data": request_out(current), "meta": meta}
     if current.status == "failed":
         error = current.error or {}
         code = str(error.get("code", "PROVIDER_ERROR"))
@@ -94,10 +91,8 @@ async def _wait_for_completion(
         status_code = int(error.get("status_code", 502))  # pyright: ignore[reportArgumentType]
         raise AppError(code=code, message=message, status_code=status_code)
     if has_webhook:
-        return {
-            "data": request_out(current),
-            "meta": {"idempotent": False, "async_converted": True},
-        }
+        meta["async_converted"] = True
+        return {"data": request_out(current), "meta": meta}
     raise OcrTimeoutError()
 
 
@@ -120,20 +115,57 @@ async def submit_bytes(
     max_pages = principal.api_key.max_pages or settings.max_pdf_pages
     fmt = _validate_document(content, max_pages=max_pages)
     content_hash = hashlib.sha256(content).hexdigest()
+    language_hint = normalize_language_hint(language_hint)
+    if webhook_url:
+        webhook_url = validate_http_url_syntax(webhook_url, allow_http=settings.url_allow_http)
 
-    existing: OcrRequest | None = None
+    signature = dedupe.processing_signature(
+        profile=profile, language_hint=language_hint, max_pages=max_pages
+    )
+
     if idempotency_key:
         existing = await repository.get_by_idempotency(
             session, principal.application.id, idempotency_key
         )
-    if existing is not None:
-        if mode == "sync" and existing.status not in _TERMINAL:
-            return await _wait_for_completion(
-                session, existing, has_webhook=bool(existing.webhook_url)
-            )
-        if mode == "sync" and existing.status == "failed":
-            return await _wait_for_completion(session, existing, has_webhook=False)
-        return {"data": request_out(existing), "meta": {"idempotent": True}}
+        if existing is not None:
+            if existing.content_hash and existing.content_hash != content_hash:
+                raise ConflictError(
+                    "IDEMPOTENCY_CONFLICT",
+                    "Idempotency key was already used with different content",
+                )
+            if mode == "sync" and existing.status not in _TERMINAL:
+                return await _wait_for_completion(
+                    session,
+                    existing,
+                    has_webhook=bool(existing.webhook_url),
+                    idempotent=True,
+                )
+            if mode == "sync" and existing.status == "failed":
+                return await _wait_for_completion(
+                    session, existing, has_webhook=False, idempotent=True
+                )
+            return {"data": request_out(existing), "meta": {"idempotent": True}}
+    else:
+        duplicate = await dedupe.find_content_duplicate(
+            session,
+            principal.application.id,
+            content_hash,
+            signature,
+            webhook_url=webhook_url,
+        )
+        if duplicate is not None:
+            if mode == "sync" and duplicate.status not in _TERMINAL:
+                return await _wait_for_completion(
+                    session,
+                    duplicate,
+                    has_webhook=bool(duplicate.webhook_url),
+                    idempotent=True,
+                    deduped_by="content_hash",
+                )
+            return {
+                "data": request_out(duplicate),
+                "meta": {"idempotent": True, "deduped_by": "content_hash"},
+            }
 
     row = OcrRequest(
         id=uuid4(),
@@ -155,6 +187,7 @@ async def submit_bytes(
         "profile": profile,
         "language_hint": language_hint,
         "max_pages": max_pages,
+        "provider": settings.ocr_provider,
     }
     try:
         await repository.create_request_with_job(session, row)
@@ -168,6 +201,11 @@ async def submit_bytes(
         )
         if found is None:
             raise
+        if found.content_hash and found.content_hash != content_hash:
+            raise ConflictError(
+                "IDEMPOTENCY_CONFLICT",
+                "Idempotency key was already used with different content",
+            ) from None
         return {"data": request_out(found), "meta": {"idempotent": True}}
 
     if mode == "async":

@@ -26,7 +26,10 @@ os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 os.environ.setdefault("RATE_LIMIT_REQUESTS", "120")
 os.environ.setdefault("RATE_LIMIT_WINDOW_SECONDS", "60")
 os.environ.setdefault("BOOTSTRAP_TOKEN", "test-bootstrap-token-123456")
+os.environ.setdefault("WEBHOOK_SIGNING_SECRET", "test-webhook-signing-secret-0123456789")
 os.environ.setdefault("WORKER_HEARTBEAT_TTL_SECONDS", "30")
+os.environ.setdefault("JOB_HEARTBEAT_INTERVAL_SECONDS", "60")
+os.environ.setdefault("JOB_RECONCILE_INTERVAL_SECONDS", "60")
 
 from app.config import settings  # noqa: E402
 from app.db.base import Base  # noqa: E402

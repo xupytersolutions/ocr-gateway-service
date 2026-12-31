@@ -5,25 +5,8 @@ from typing import Any
 from app.config import settings
 from app.modules.ocr.contract import Capabilities
 from app.modules.ocr.errors import ProviderExecutionError, ProviderUnavailableError
+from app.modules.ocr.languages import KNOWN_LANGUAGES, is_v5_rec, rec_language
 from app.modules.ocr.types import OcrLine, ProviderOptions, ProviderResult, WordBox
-
-_V5_LANGS = frozenset(
-    {
-        "arabic",
-        "japan",
-        "korean",
-        "latin",
-        "cyrillic",
-        "devanagari",
-        "el",
-        "ta",
-        "te",
-        "th",
-        "eslav",
-        "en",
-    }
-)
-_KNOWN_LANGS = _V5_LANGS | {"ch", "multi"}
 
 
 class RapidOcrProvider:
@@ -38,7 +21,7 @@ class RapidOcrProvider:
             word_box=True,
             char_box=True,
             rec_tiers=tiers,
-            languages=tuple(sorted(_KNOWN_LANGS)),
+            languages=tuple(sorted(KNOWN_LANGUAGES)),
         )
         self._engines: dict[tuple[str, str, bool], Any] = {}
 
@@ -46,9 +29,7 @@ class RapidOcrProvider:
         return True
 
     def _engine(self, options: ProviderOptions) -> Any:
-        lang = options.language_hint or "ch"
-        if lang not in _KNOWN_LANGS:
-            raise ProviderUnavailableError(f"Unsupported language hint: {lang}")
+        lang = rec_language(options.language_hint)
         key = (lang, options.rec_tier, options.return_single_char_box)
         cached = self._engines.get(key)
         if cached is not None:
@@ -64,7 +45,7 @@ class RapidOcrProvider:
             "EngineConfig.onnxruntime.intra_op_num_threads": settings.ort_intra_op_threads,
             "EngineConfig.onnxruntime.inter_op_num_threads": settings.ort_inter_op_threads,
         }
-        if lang in _V5_LANGS:
+        if is_v5_rec(lang):
             params.update(
                 {
                     "Rec.lang_type": LangRec(lang),

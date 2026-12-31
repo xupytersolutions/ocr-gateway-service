@@ -2,15 +2,22 @@
 title: OCR module requirements
 created: 2026-12-30
 created_by: agent
-updated: 2026-12-30
+updated: 2026-12-31
 updated_by: agent
 ---
 
-# OCR module — requirements
+# OCR module requirements
 
 Functional parity with legacy `ocr-service` behavior, reimplemented
 on KB conventions (see `decisions.md`). Benchmark gates come from
 `docs/benchmarks/ocr-benchmark-report.md`.
+
+> **Implementation status (2026-12-31):** FR-01/02/06–11/13/14/16 shipped in
+> XUP-177/180/179; FR-03/04/05/12 shipped in XUP-178 (queue leases/reclaim,
+> HMAC webhooks with retries/dead-letter, idempotency + content-hash dedupe,
+> language routing incl. Arabic). FR-15 admin request history/stats and the
+> VPS cutover/soak remain launch follow-ups. Webhook contract:
+> [`webhooks.md`](./webhooks.md).
 
 ## Functional requirements
 

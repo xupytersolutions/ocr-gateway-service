@@ -16,6 +16,9 @@ auth:bearer {
 
 body:multipart-form {
   file: @file(/path/to/document.pdf)
-  mode: sync
+  mode: async
   profile: auto
+  language_hint: en
+  idempotency_key: upload-demo-001
+  webhook_url: https://your-app.example.com/ocr-webhooks
 }

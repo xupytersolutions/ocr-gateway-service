@@ -21,7 +21,7 @@ def _sim(text: str, ground_truth: str) -> float:
     return difflib.SequenceMatcher(None, normalized, ground_truth).ratio()
 
 
-def _process(name: str, fmt: str, table_provider=None):
+def _process(name: str, fmt: str, table_provider=None, language_hint: str | None = None):
     from app.modules.ocr.factory import get_provider
     from app.modules.ocr.service import process_document
 
@@ -32,6 +32,7 @@ def _process(name: str, fmt: str, table_provider=None):
         max_pages=20,
         provider=get_provider("rapidocr"),
         profile="auto",
+        language_hint=language_hint,
         table_provider=table_provider,
     )
 
@@ -129,6 +130,14 @@ def test_golden_invoice_table_degraded() -> None:
 def test_golden_newspaper_has_no_tables() -> None:
     result = _process_table("demo_official.png", "png")
     assert result.tables == []
+
+
+def test_golden_arabic_language_routing() -> None:
+    result = _process("arabic_newspaper.jpg", "jpeg", language_hint="arabic")
+    lines = [line for page in result.pages for line in page.lines if line.text.strip()]
+    assert len(lines) > 0
+    arabic_chars = sum(1 for line in lines for ch in line.text if "\u0600" <= ch <= "\u06ff")
+    assert arabic_chars > 0
 
 
 def test_worker_peak_rss_under_2gb() -> None:

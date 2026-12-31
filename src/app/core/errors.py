@@ -23,6 +23,13 @@ class NotFoundError(AppError):
         super().__init__(code="RESOURCE_NOT_FOUND", message=message, status_code=404)
 
 
+class ConflictError(AppError):
+    def __init__(
+        self, code: str = "CONFLICT", message: str = "Request conflicts with current state"
+    ):
+        super().__init__(code=code, message=message, status_code=409)
+
+
 def error_payload(
     code: str,
     message: str,

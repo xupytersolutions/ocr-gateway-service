@@ -41,13 +41,15 @@ on KB conventions (see `decisions.md`). Benchmark gates come from
 | NFR-02 | Sync latency, single-page image, CPU | P95 < 2 s target (invoice-class measured 1.65 s) |
 | NFR-03 | No model loading in the API process; `/health` process-only, `/ready` via worker heartbeat | legacy incident regression-proof |
 | NFR-04 | Every request traceable by request id; `X-Request-Id`/`X-Correlation-Id` end-to-end (KB api-contracts) | — |
-| NFR-05 | Golden-corpus regression tests pinned from the benchmark inputs (invoice fixture incl. 16-cell table expectation once FR-08 lands) | CI |
+| NFR-05 | Golden-corpus regression tests pinned from the benchmark inputs (invoice fixture incl. table-cell expectations per FR-08 gates above) | CI |
 | NFR-06 | Handwriting / vertical-text low confidence surfaces as `warnings`, never silent garbage | avg word score threshold |
 
 ## Acceptance highlights
 
 - Invoice fixture: RapidOCR sim ≥ 0.99 vs ground truth; table
-  16/16 cells after FR-08 (with char-box splitting).
+  ≥14/16 cells exact with char-assisted assignment (borderless ≥12/16),
+  table stage <10 s/page warm, no tables on non-table pages (FR-08,
+  XUP-179 acceptance; 16/16 bounded by RapidOCR recognition, see D4).
 - Newspaper demo: ≥143 lines, sim ≥0.98 vs PP-OCRv6 reference.
 - Arabic sample at adequate resolution: >0 lines via arabic rec.
 - Worker RSS stays < 2 GB across the core corpus run sequentially.

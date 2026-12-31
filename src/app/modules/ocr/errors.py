@@ -41,6 +41,11 @@ class OcrTimeoutError(AppError):
         super().__init__(code="OCR_TIMEOUT", message=message, status_code=504)
 
 
+class TableUnavailableError(AppError):
+    def __init__(self, message: str = "Table structure provider unavailable") -> None:
+        super().__init__(code="TABLE_UNAVAILABLE", message=message, status_code=503)
+
+
 class UnknownProviderError(AppError):
     def __init__(self, message: str = "Unknown OCR provider") -> None:
         super().__init__(code="UNKNOWN_PROVIDER", message=message, status_code=500)

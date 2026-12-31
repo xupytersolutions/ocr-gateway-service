@@ -1,4 +1,4 @@
-# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportMissingParameterType=false, reportUnknownParameterType=false
 from __future__ import annotations
 
 import difflib
@@ -21,14 +21,63 @@ def _sim(text: str, ground_truth: str) -> float:
     return difflib.SequenceMatcher(None, normalized, ground_truth).ratio()
 
 
-def _process(name: str, fmt: str):
+def _process(name: str, fmt: str, table_provider=None):
     from app.modules.ocr.factory import get_provider
     from app.modules.ocr.service import process_document
 
     data = (FIXTURES / name).read_bytes()
     return process_document(
-        data, fmt, max_pages=20, provider=get_provider("rapidocr"), profile="auto"
+        data,
+        fmt,
+        max_pages=20,
+        provider=get_provider("rapidocr"),
+        profile="auto",
+        table_provider=table_provider,
     )
+
+
+GT_GRID = [
+    ["Description", "Qty", "Rate", "Amount"],
+    ["OCR Gateway Service", "2", "Rs 25,000.00", "Rs 50,000.00"],
+    ["Hosting (VPS, 12 mo)", "1", "Rs 18,400.00", "Rs 18,400.00"],
+    ["Support hours", "10", "Rs 1,500.00", "Rs 15,000.00"],
+]
+
+
+def _table_provider():
+    from app.config import settings
+    from app.infrastructure.ocr.tables.default import DefaultTableProvider
+
+    candidates = [
+        os.getenv("DOCLAYOUT_MODEL_PATH", ""),
+        str(Path.home() / "rapid-bench/models/PP-DocLayoutV4_onnx/inference.onnx"),
+        "/models/PP-DocLayoutV4_onnx/inference.onnx",
+    ]
+    path = next((c for c in candidates if c and Path(c).is_file()), None)
+    if path is None:
+        pytest.skip("PP-DocLayoutV4 ONNX not available (set DOCLAYOUT_MODEL_PATH)")
+    settings.doclayout_model_path = path
+    return DefaultTableProvider()
+
+
+def _exact_cells(table) -> int:
+    correct = 0
+    for row_no, gt_row in enumerate(GT_GRID):
+        if row_no >= len(table.rows):
+            break
+        for col_no, gt in enumerate(gt_row):
+            if col_no >= len(table.rows[row_no]):
+                break
+            if " ".join(table.rows[row_no][col_no].split()) == gt:
+                correct += 1
+    return correct
+
+
+def _process_table(name: str, fmt: str):
+    # Warm run loads DocLayout/SLANet sessions; timed run measures the stage.
+    provider = _table_provider()
+    _process(name, fmt, table_provider=provider)
+    return _process(name, fmt, table_provider=provider)
 
 
 def test_golden_invoice() -> None:
@@ -51,6 +100,35 @@ def test_golden_degraded_invoice() -> None:
     result = _process("invoice_degraded.jpg", "jpeg")
     ground_truth = (FIXTURES / "invoice.txt").read_text(encoding="utf-8")
     assert _sim(result.text, ground_truth) >= 0.98
+
+
+def test_golden_invoice_table() -> None:
+    result = _process_table("invoice_table.png", "png")
+    assert len(result.tables) == 1
+    table = result.tables[0]
+    assert table.source == "slanet"
+    assert _exact_cells(table) >= 14, table.rows
+    assert result.metadata.timings_ms.get("tables_ms", 0.0) < 10_000
+    blocks = [block for block in result.layout if block.type == "table"]
+    assert len(blocks) == 1 and blocks[0].table_ref == table.id
+
+
+def test_golden_invoice_table_borderless() -> None:
+    result = _process_table("invoice_borderless.png", "png")
+    assert len(result.tables) == 1
+    assert _exact_cells(result.tables[0]) >= 12, result.tables[0].rows
+
+
+def test_golden_invoice_table_degraded() -> None:
+    result = _process_table("invoice_degraded.jpg", "jpeg")
+    assert len(result.tables) == 1
+    # Measured 12/16 on the reference machine; deskew rung feeds the stage.
+    assert _exact_cells(result.tables[0]) >= 11, result.tables[0].rows
+
+
+def test_golden_newspaper_has_no_tables() -> None:
+    result = _process_table("demo_official.png", "png")
+    assert result.tables == []
 
 
 def test_worker_peak_rss_under_2gb() -> None:

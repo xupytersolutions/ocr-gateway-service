@@ -63,6 +63,13 @@ class Settings(BaseSettings):
     ocr_skew_threshold_degrees: float = Field(default=0.5, ge=0)
     rapidocr_rec_medium_model_path: str | None = None
 
+    # Table extraction (worker only; see docs/modules/ocr/decisions.md D4)
+    tables_enabled: bool = True
+    doclayout_model_path: str | None = None
+    slanet_model_path: str | None = None
+    table_max_regions: int = Field(default=4, gt=0, le=16)
+    table_stage_budget_seconds: float = Field(default=10.0, gt=0)
+
     @field_validator("app_env")
     @classmethod
     def validate_app_env(cls, value: str) -> str:
@@ -88,9 +95,11 @@ class Settings(BaseSettings):
             raise ValueError(f"log_format must be one of {sorted(allowed)}")
         return value
 
-    @field_validator("rapidocr_rec_medium_model_path", mode="before")
+    @field_validator(
+        "rapidocr_rec_medium_model_path", "doclayout_model_path", "slanet_model_path", mode="before"
+    )
     @classmethod
-    def empty_medium_path_is_none(cls, value: object) -> object:
+    def empty_model_path_is_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
             return None
         return value

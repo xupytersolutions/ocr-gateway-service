@@ -55,6 +55,16 @@ docker compose up --build
 Uses env-driven port (`PORT`, default 8012) and joins the external
 `platform` network.
 
+Table extraction (XUP-179, worker only): PP-DocLayoutV4 regions +
+SLANet-plus structure + RapidOCR word/char assignment, ruling-line and
+word-cluster fallbacks. Mount the DocLayout ONNX under `./models`
+(`DOC_LAYOUT_HOST_DIR`, default `./models`) and set
+`DOCLAYOUT_MODEL_PATH=/models/PP-DocLayoutV4_onnx/inference.onnx`; without
+it, bordered tables fall back to ruling lines. Results carry `tables[]`
+(id, page, bbox, rows, cells with spans/confidence, source) and layout
+blocks of type `table` with `table_ref`; `metadata.timings_ms.tables_ms`
+reports the table stage.
+
 ## Layout
 
 - `src/app/api/` - router composition (`/api/v1` prefix)

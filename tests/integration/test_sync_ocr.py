@@ -208,3 +208,62 @@ def test_upload_endpoint(client: TestClient) -> None:
         headers={"Authorization": f"Bearer {key}"},
     )
     assert fetched.json()["data"]["status"] == "completed"
+
+
+def test_get_supports_response_format_projection(client: TestClient) -> None:
+    key = _make_key(client)
+    resp = client.post(
+        "/api/v1/ocr/requests",
+        json={
+            "source_type": "base64",
+            "content_base64": TINY_PNG_B64,
+            "filename": "tiny.png",
+            "mode": "async",
+        },
+        headers={"Authorization": f"Bearer {key}"},
+    )
+    req_id = resp.json()["data"]["id"]
+    _run_processor_once(client)
+
+    full = client.get(f"/api/v1/ocr/requests/{req_id}", headers={"Authorization": f"Bearer {key}"})
+    assert full.json()["data"]["result"]["metadata"]["provider"] == "fake"
+
+    text = client.get(
+        f"/api/v1/ocr/requests/{req_id}?format=text",
+        headers={"Authorization": f"Bearer {key}"},
+    )
+    assert text.status_code == 200
+    tresult = text.json()["data"]["result"]
+    assert tresult["format"] == "text"
+    assert "FAKE OCR TEXT" in tresult["content"]
+    assert "pages" not in tresult
+
+    md = client.get(
+        f"/api/v1/ocr/requests/{req_id}?format=markdown",
+        headers={"Authorization": f"Bearer {key}"},
+    )
+    assert md.json()["data"]["result"]["format"] == "markdown"
+
+    lines = client.get(
+        f"/api/v1/ocr/requests/{req_id}?format=lines",
+        headers={"Authorization": f"Bearer {key}"},
+    )
+    lresult = lines.json()["data"]["result"]
+    assert lresult["format"] == "lines"
+    assert isinstance(lresult["lines"], list)
+    assert lresult["lines"][0]["text"]
+
+
+def test_upload_accepts_response_format_text(client: TestClient) -> None:
+    key = _make_key(client)
+    with _ProcessorThread(client):
+        resp = client.post(
+            "/api/v1/ocr/requests/upload",
+            files={"file": ("tiny.png", TINY_PNG_BYTES, "image/png")},
+            data={"mode": "sync", "response_format": "text"},
+            headers={"Authorization": f"Bearer {key}"},
+        )
+    assert resp.status_code == 201
+    result = resp.json()["data"]["result"]
+    assert result["format"] == "text"
+    assert "content" in result

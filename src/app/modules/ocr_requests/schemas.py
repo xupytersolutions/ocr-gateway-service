@@ -4,6 +4,8 @@ from pydantic import BaseModel, Field
 
 from app.modules.ocr.types import Profile
 
+ResponseFormat = Literal["full", "text", "markdown", "lines"]
+
 
 class OcrCreateRequest(BaseModel):
     source_type: Literal["base64", "url"] = "base64"
@@ -15,6 +17,7 @@ class OcrCreateRequest(BaseModel):
     mode: Literal["sync", "async"] = "sync"
     profile: Profile = "auto"
     language_hint: str | None = Field(default=None, max_length=32)
+    response_format: ResponseFormat = "full"
 
 
 class OcrRequestOut(BaseModel):

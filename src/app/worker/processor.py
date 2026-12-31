@@ -9,7 +9,7 @@ from app.core.logging import get_logger
 from app.db.models.ocr import OcrRequest
 from app.modules.ocr import storage
 from app.modules.ocr.errors import ProviderExecutionError
-from app.modules.ocr.factory import get_provider
+from app.modules.ocr.factory import get_provider, get_table_provider
 from app.modules.ocr.service import process_document
 from app.modules.ocr_requests import repository
 
@@ -51,6 +51,7 @@ async def process_next_job(
             str(payload.get("format", "")),
             max_pages=int(payload.get("max_pages", settings.max_pdf_pages)),
             provider=_cached_provider(),
+            table_provider=get_table_provider(),
             profile=payload.get("profile", "auto"),
             language_hint=payload.get("language_hint"),
         )

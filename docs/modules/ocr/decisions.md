@@ -93,6 +93,18 @@ RapidOCR+SLANet peak RSS 643 MB ✅; DocLayout session adds
 cell strings not met — bounded by RapidOCR word segmentation,
 not structure; accepted with char-split requirement above.
 
+Implemented in XUP-179 (`infrastructure/ocr/tables/`, pure assignment in
+`modules/ocr/tables.py`): DocLayout postprocess port passes
+`im_shape` = the *resized* 800×800 shape (passing the original shape
+double-scales boxes — probe-verified against the spike crop box);
+containment dedup keeps the larger of nested table detections. Hybrid
+assignment: word-level primary, char-level split only for
+border-straddling words, nearest-cell fallback for centers in the dead
+zone between structure boxes, same-line fragment merging via the
+recognized line text (fixes `Am`/`ount`). Measured golden (warm):
+invoice 14/16 exact, borderless 14/16, degraded 12/16; table stage
+3–5 s/page; combined peak RSS 1.23 GB; no tables on the newspaper page.
+
 ## D5. Language routing swaps the rec model, not the engine
 
 Detection stays PP-OCRv6-small. `language_hint` maps to a RapidOCR

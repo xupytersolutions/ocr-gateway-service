@@ -36,11 +36,11 @@ class RapidOcrProvider:
             tiers = ("small", "medium")
         self.capabilities = Capabilities(
             word_box=True,
-            char_box=False,
+            char_box=True,
             rec_tiers=tiers,
             languages=tuple(sorted(_KNOWN_LANGS)),
         )
-        self._engines: dict[tuple[str, str], Any] = {}
+        self._engines: dict[tuple[str, str, bool], Any] = {}
 
     def health_check(self) -> bool:
         return True
@@ -49,7 +49,7 @@ class RapidOcrProvider:
         lang = options.language_hint or "ch"
         if lang not in _KNOWN_LANGS:
             raise ProviderUnavailableError(f"Unsupported language hint: {lang}")
-        key = (lang, options.rec_tier)
+        key = (lang, options.rec_tier, options.return_single_char_box)
         cached = self._engines.get(key)
         if cached is not None:
             return cached
@@ -60,7 +60,7 @@ class RapidOcrProvider:
             raise ProviderUnavailableError("RapidOCR is not available") from exc
         params: dict[str, Any] = {
             "Global.return_word_box": options.return_word_box,
-            "Global.return_single_char_box": False,
+            "Global.return_single_char_box": options.return_single_char_box,
             "EngineConfig.onnxruntime.intra_op_num_threads": settings.ort_intra_op_threads,
             "EngineConfig.onnxruntime.inter_op_num_threads": settings.ort_inter_op_threads,
         }
@@ -85,7 +85,11 @@ class RapidOcrProvider:
         engine = self._engine(options)
         started = time.perf_counter()
         try:
-            out = engine(image_bytes, return_word_box=options.return_word_box)
+            out = engine(
+                image_bytes,
+                return_word_box=options.return_word_box,
+                return_single_char_box=options.return_single_char_box,
+            )
         except Exception as exc:
             raise ProviderExecutionError("RapidOCR execution failed") from exc
         elapsed_ms = (time.perf_counter() - started) * 1000
@@ -98,13 +102,13 @@ class RapidOcrProvider:
         word_results = getattr(out, "word_results", None) or ()
         lines: list[OcrLine] = []
         for index, text in enumerate(txts):
-            words: list[WordBox] = []
-            if options.return_word_box and index < len(word_results):
+            units: list[WordBox] = []
+            if index < len(word_results):
                 for word in word_results[index] or ():
                     w_text, w_score, w_box = word[0], word[1], word[2]
                     if w_box is None:
                         continue
-                    words.append(
+                    units.append(
                         WordBox(
                             text=str(w_text),
                             score=float(w_score),
@@ -117,7 +121,8 @@ class RapidOcrProvider:
                     text=str(text),
                     score=float(scores[index]) if index < len(scores) else 0.0,
                     box=[[float(x), float(y)] for x, y in box],
-                    words=words,
+                    words=[] if options.return_single_char_box else units,
+                    chars=units if options.return_single_char_box else [],
                 )
             )
         return ProviderResult(lines=lines, elapsed_ms=elapsed_ms)

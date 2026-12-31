@@ -25,6 +25,7 @@ services:
     mem_limit: 2g
     volumes:
       - ocr-temp:/var/tmp/ocr-gateway-service
+      - ${DOC_LAYOUT_HOST_DIR:-./models}:/models:ro
     networks:
       - platform
 

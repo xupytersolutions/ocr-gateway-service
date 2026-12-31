@@ -27,6 +27,7 @@ services:
     restart: unless-stopped
     volumes:
       - ocr-temp:/var/tmp/ocr-gateway-service
+      - ${DOC_LAYOUT_HOST_DIR:-./models}:/models:ro
     networks:
       - platform
 

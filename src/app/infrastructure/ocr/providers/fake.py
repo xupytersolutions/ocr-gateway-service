@@ -1,5 +1,5 @@
 from app.modules.ocr.contract import Capabilities
-from app.modules.ocr.types import OcrLine, ProviderOptions, ProviderResult
+from app.modules.ocr.types import OcrLine, ProviderOptions, ProviderResult, WordBox
 
 
 class FakeProvider:
@@ -16,7 +16,7 @@ class FakeProvider:
         self.calls: list[ProviderOptions] = []
         self.capabilities = Capabilities(
             word_box=True,
-            char_box=False,
+            char_box=True,
             rec_tiers=("small", "medium"),
             languages=("ch", "multi"),
         )
@@ -29,6 +29,22 @@ class FakeProvider:
         lines: list[OcrLine] = []
         for index, text in enumerate(self._texts):
             y = index * 50
+            chars: list[WordBox] = []
+            if options.return_single_char_box and text:
+                step = 800.0 / len(text)
+                chars = [
+                    WordBox(
+                        text=ch,
+                        score=self._score,
+                        box=[
+                            [pos * step, float(y)],
+                            [(pos + 1) * step, float(y)],
+                            [(pos + 1) * step, float(y + 40)],
+                            [pos * step, float(y + 40)],
+                        ],
+                    )
+                    for pos, ch in enumerate(text)
+                ]
             lines.append(
                 OcrLine(
                     text=text,
@@ -40,6 +56,7 @@ class FakeProvider:
                         [0.0, float(y + 40)],
                     ],
                     words=[],
+                    chars=chars,
                 )
             )
         return ProviderResult(lines=lines, elapsed_ms=1.0)

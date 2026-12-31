@@ -2,7 +2,9 @@ import time
 from typing import Any
 
 from app.config import settings
-from app.modules.ocr.contract import OcrProvider
+from app.modules.ocr.contract import OcrProvider, TableProvider
+from app.modules.ocr.errors import TableUnavailableError
+from app.modules.ocr.factory import get_table_provider
 from app.modules.ocr.ingest import rasterize_pdf
 from app.modules.ocr.layout import build_blocks, reading_order
 from app.modules.ocr.preprocess import (
@@ -15,6 +17,7 @@ from app.modules.ocr.preprocess import (
     median_line_height,
     upscale,
 )
+from app.modules.ocr.table_extract import apply_table_blocks, extract_tables
 from app.modules.ocr.types import (
     Attempt,
     LayoutBlock,
@@ -24,6 +27,8 @@ from app.modules.ocr.types import (
     Profile,
     ProviderOptions,
     ProviderResult,
+    RecTier,
+    Table,
 )
 
 
@@ -59,7 +64,8 @@ def _process_page(
     *,
     profile: Profile,
     language_hint: str | None,
-) -> tuple[PageResult, list[Attempt], list[str], list[LayoutBlock]]:
+    table_provider: TableProvider | None = None,
+) -> tuple[PageResult, list[Attempt], list[str], list[LayoutBlock], list[Table], float]:
     arr = decode_image(page_bytes)
     width, height = image_size(arr)
     threshold = settings.ocr_confidence_threshold
@@ -70,6 +76,8 @@ def _process_page(
         provider, arr, page=page_index, rung="raw", language_hint=language_hint
     )
     attempts.append(best_attempt)
+    best_arr: Any = arr
+    best_tier: RecTier = "small"
 
     needs_ladder = profile == "auto" and (
         abs(angle) >= settings.ocr_skew_threshold_degrees
@@ -98,7 +106,8 @@ def _process_page(
             )
             attempts.append(attempt)
             if result.avg_score > best.avg_score:
-                best, best_attempt = result, attempt
+                best, best_attempt, best_arr = result, attempt, cand_arr
+                best_tier = "medium" if tier == "medium" else "small"
         if best.avg_score < threshold and "medium" in provider.capabilities.rec_tiers:
             result, attempt = _run_attempt(
                 provider,
@@ -110,7 +119,7 @@ def _process_page(
             )
             attempts.append(attempt)
             if result.avg_score > best.avg_score:
-                best, best_attempt = result, attempt
+                best, best_attempt, best_arr, best_tier = result, attempt, current, "medium"
         elif best.avg_score < threshold:
             attempts.append(
                 Attempt(
@@ -136,6 +145,26 @@ def _process_page(
     order = reading_order(best.lines)
     page_text = "\n".join(best.lines[i].text for i in order)
     blocks = build_blocks(best.lines, page_index)
+    tables: list[Table] = []
+    consumed: list[int] = []
+    tables_ms = 0.0
+    if settings.tables_enabled and best.lines:
+        try:
+            builder = table_provider or get_table_provider()
+            tables, consumed, tables_ms, table_warnings = extract_tables(
+                provider=provider,
+                table_provider=builder,
+                arr=best_arr,
+                lines=best.lines,
+                page=page_index,
+                language_hint=language_hint,
+                rec_tier=best_tier,
+            )
+            warnings.extend(table_warnings)
+        except TableUnavailableError:
+            tables = []
+        if tables:
+            blocks = apply_table_blocks(blocks, tables, consumed, page_index)
     page_result = PageResult(
         page=page_index,
         width=width,
@@ -144,7 +173,7 @@ def _process_page(
         lines=best.lines,
         avg_score=best.avg_score,
     )
-    return page_result, attempts, warnings, blocks
+    return page_result, attempts, warnings, blocks, tables, tables_ms
 
 
 def process_document(
@@ -155,6 +184,7 @@ def process_document(
     provider: OcrProvider,
     profile: Profile = "auto",
     language_hint: str | None = None,
+    table_provider: TableProvider | None = None,
 ) -> OcrResult:
     started = time.perf_counter()
     if fmt == "pdf":
@@ -163,27 +193,41 @@ def process_document(
         page_images = [data]
     pages: list[PageResult] = []
     layout: list[LayoutBlock] = []
+    tables: list[Table] = []
     warnings: list[str] = []
     attempts: list[Attempt] = []
+    tables_ms_total = 0.0
     for index, page_bytes in enumerate(page_images, start=1):
-        page_result, page_attempts, page_warnings, blocks = _process_page(
-            page_bytes, index, provider, profile=profile, language_hint=language_hint
+        page_result, page_attempts, page_warnings, blocks, page_tables, page_tables_ms = (
+            _process_page(
+                page_bytes,
+                index,
+                provider,
+                profile=profile,
+                language_hint=language_hint,
+                table_provider=table_provider,
+            )
         )
         pages.append(page_result)
         attempts.extend(page_attempts)
         warnings.extend(page_warnings)
         layout.extend(blocks)
+        tables.extend(page_tables)
+        tables_ms_total += page_tables_ms
+    timings: dict[str, float] = {"total_ms": (time.perf_counter() - started) * 1000}
+    if tables_ms_total:
+        timings["tables_ms"] = tables_ms_total
     return OcrResult(
         text="\n".join(page.text for page in pages if page.text),
         pages=pages,
         layout=layout,
-        tables=[],
+        tables=tables,
         language_detected=language_hint,
         warnings=warnings,
         metadata=OcrMetadata(
             provider=provider.name,
             model=provider.model_id,
-            timings_ms={"total_ms": (time.perf_counter() - started) * 1000},
+            timings_ms=timings,
             attempts=attempts,
         ),
     )

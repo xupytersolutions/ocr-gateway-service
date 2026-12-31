@@ -20,6 +20,7 @@ class OcrLine(BaseModel):
     score: float
     box: Box
     words: list[WordBox] = []
+    chars: list[WordBox] = []
 
 
 class ProviderResult(BaseModel):
@@ -41,16 +42,38 @@ class ProviderOptions(BaseModel):
     rec_tier: RecTier = "small"
     language_hint: str | None = None
     return_word_box: bool = True
+    return_single_char_box: bool = False
 
 
 class LayoutBlock(BaseModel):
     id: str
     page: int
-    type: Literal["text"] = "text"
+    type: Literal["text", "table"] = "text"
     text: str
     bbox: Box
     confidence: float
     line_indices: list[int] = []
+    table_ref: str | None = None
+
+
+class TableCell(BaseModel):
+    row: int
+    col: int
+    row_span: int = 1
+    col_span: int = 1
+    text: str = ""
+    bbox: Box
+    confidence: float = 0.0
+
+
+class Table(BaseModel):
+    id: str
+    page: int
+    bbox: Box
+    rows: list[list[str]] = []
+    cells: list[TableCell] = []
+    source: Literal["slanet", "ruling"] = "slanet"
+    confidence: float = 0.0
 
 
 class PageResult(BaseModel):
@@ -81,7 +104,7 @@ class OcrResult(BaseModel):
     text: str
     pages: list[PageResult] = []
     layout: list[LayoutBlock] = []
-    tables: list[dict[str, object]] = []
+    tables: list[Table] = []
     language_detected: str | None = None
     warnings: list[str] = []
     metadata: OcrMetadata

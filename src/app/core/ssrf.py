@@ -12,6 +12,11 @@ class UnsafeUrlError(AppError):
         super().__init__(code="UNSAFE_URL", message=message, status_code=400)
 
 
+class UrlResolutionError(AppError):
+    def __init__(self, message: str = "URL host could not be resolved"):
+        super().__init__(code="URL_RESOLUTION_FAILED", message=message, status_code=502)
+
+
 def _is_private_ip(ip: str) -> bool:
     addr = ipaddress.ip_address(ip)
     return (
@@ -47,7 +52,7 @@ def validate_public_http_url(url: str, *, allow_http: bool) -> str:
     try:
         infos = socket.getaddrinfo(host, None)
     except socket.gaierror as exc:
-        raise UnsafeUrlError("URL host could not be resolved") from exc
+        raise UrlResolutionError() from exc
 
     if not infos:
         raise UnsafeUrlError("URL host could not be resolved")

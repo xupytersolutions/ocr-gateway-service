@@ -10,12 +10,12 @@ from app.config import settings
 from app.core.backoff import jittered_backoff
 from app.core.logging import get_logger
 from app.core.security_utils import utcnow
-from app.core.ssrf import UnsafeUrlError, validate_public_http_url
+from app.core.ssrf import UnsafeUrlError, UrlResolutionError, validate_public_http_url
 from app.db.models.enums import WebhookDeliveryStatus
 from app.db.models.ocr import WebhookDelivery
 from app.modules.webhooks import repository
 from app.modules.webhooks.payload import build_event_envelope, event_id_for
-from app.modules.webhooks.sender import post_webhook
+from app.modules.webhooks.sender import WebhookResponse, post_webhook
 
 logger = get_logger("app.webhooks")
 
@@ -62,13 +62,16 @@ async def process_next_delivery(session_factory: SessionFactory, worker_id: str)
         return False
 
     delivery_id = delivery.id
+    blocked_reason: str | None = None
+    resolution_error: str | None = None
     try:
         await asyncio.to_thread(
             validate_public_http_url, delivery.url, allow_http=settings.url_allow_http
         )
-        blocked_reason: str | None = None
     except UnsafeUrlError as exc:
         blocked_reason = exc.message
+    except UrlResolutionError as exc:
+        resolution_error = exc.message
 
     if blocked_reason is not None:
         logger.warning(
@@ -88,14 +91,17 @@ async def process_next_delivery(session_factory: SessionFactory, worker_id: str)
             )
         return True
 
-    response = await post_webhook(
-        url=delivery.url,
-        secret=settings.webhook_signing_secret,
-        delivery_id=str(delivery_id),
-        event_id=delivery.event_id,
-        event_type=delivery.event_type,
-        payload=delivery.payload or {},
-    )
+    if resolution_error is not None:
+        response = WebhookResponse(None, f"URL resolution failed: {resolution_error}")
+    else:
+        response = await post_webhook(
+            url=delivery.url,
+            secret=settings.webhook_signing_secret,
+            delivery_id=str(delivery_id),
+            event_id=delivery.event_id,
+            event_type=delivery.event_type,
+            payload=delivery.payload or {},
+        )
 
     attempts = delivery.attempts
     max_attempts = delivery.max_attempts

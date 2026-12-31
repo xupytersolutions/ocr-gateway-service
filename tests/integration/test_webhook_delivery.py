@@ -136,6 +136,35 @@ def test_permanent_client_error_goes_dead_immediately(
     assert final["attempts"] == 1
 
 
+def test_dns_resolution_failure_retries_then_dead(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.core.ssrf import UrlResolutionError
+
+    monkeypatch.setattr(settings, "webhook_max_attempts", 2)
+    monkeypatch.setattr(webhook_service, "jittered_backoff", _zero_backoff)
+
+    def fail_resolution(*a: object, **k: object) -> str:
+        raise UrlResolutionError()
+
+    monkeypatch.setattr(webhook_service, "validate_public_http_url", fail_resolution)
+
+    key = create_app_key(client)
+    _complete_job(client, key, "https://missing-dns.example/hook")
+
+    assert run_delivery_once(client.session_factory) is True  # type: ignore[attr-defined]
+    first = _deliveries(client.session_factory)[0]  # type: ignore[attr-defined]
+    assert first["status"] == "pending"
+    assert first["attempts"] == 1
+    assert "resolution failed" in (first["last_error"] or "")
+    assert first["next_attempt_at"] is not None
+
+    assert run_delivery_once(client.session_factory) is True  # type: ignore[attr-defined]
+    final = _deliveries(client.session_factory)[0]  # type: ignore[attr-defined]
+    assert final["status"] == "dead"
+    assert final["attempts"] == 2
+
+
 def test_ssrf_blocked_url_goes_dead_without_sender(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

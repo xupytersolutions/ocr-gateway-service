@@ -45,6 +45,28 @@ class Settings(BaseSettings):
     ort_inter_op_threads: int = Field(default=1, gt=0)
     malloc_arena_max: int = Field(default=2, gt=0)
 
+    # Job queue reliability (leases, heartbeat, reclaim, backoff)
+    job_lease_seconds: int = Field(default=300, gt=0)
+    job_heartbeat_interval_seconds: int = Field(default=30, gt=0)
+    job_reconcile_interval_seconds: int = Field(default=30, gt=0)
+    job_retry_base_seconds: float = Field(default=5.0, gt=0)
+    job_retry_cap_seconds: float = Field(default=300.0, gt=0)
+    job_max_attempts: int = Field(default=3, ge=1, le=20)
+
+    # Outbound webhooks (HMAC-signed deliveries with retries + dead state)
+    webhook_signing_secret: str = Field(min_length=16)
+    webhook_max_attempts: int = Field(default=5, ge=1, le=20)
+    webhook_retry_base_seconds: float = Field(default=5.0, gt=0)
+    webhook_retry_cap_seconds: float = Field(default=3600.0, gt=0)
+    webhook_timeout_seconds: float = Field(default=10.0, gt=0, le=120)
+    webhook_batch_size: int = Field(default=10, ge=1, le=100)
+    webhook_lease_seconds: int = Field(default=120, gt=0)
+    webhook_poll_interval_seconds: float = Field(default=1.0, gt=0)
+    webhook_timestamp_tolerance_seconds: int = Field(default=300, gt=0)
+
+    # Content-hash dedupe window for identical resubmissions without idempotency key
+    content_dedupe_ttl_hours: int = Field(default=24, ge=0)
+
     # Upload / SSRF
     max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
     max_pdf_pages: int = Field(default=20, gt=0)

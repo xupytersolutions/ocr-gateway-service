@@ -68,15 +68,22 @@ async def run_worker() -> None:
 
     async def heartbeat_loop() -> None:
         while True:
-            await _beat(worker_id, "ready")
+            try:
+                await _beat(worker_id, "ready")
+            except Exception:
+                logger.exception("worker heartbeat failed")
             await asyncio.sleep(settings.worker_heartbeat_interval_seconds)
 
+    from app.worker.dispatcher import run_webhook_loop
+    from app.worker.maintenance import run_maintenance_loop
     from app.worker.processor import run_loop
 
     try:
         await asyncio.gather(
             heartbeat_loop(),
             run_loop(SessionLocal, worker_id),
+            run_webhook_loop(SessionLocal, worker_id),
+            run_maintenance_loop(SessionLocal),
         )
     finally:
         async with SessionLocal() as session:

@@ -148,3 +148,42 @@ Render pages at 200–300 dpi with PyMuPDF (no Poppler), respecting
 per-key page/size limits. A native-text-layer fast path for
 digital PDFs is a pipeline routing decision for the page router,
 not a separate engine.
+
+## XUP-178 implementation notes (2026-12-31)
+
+- **Queue reliability.** Claim stays `FOR UPDATE SKIP LOCKED`; the worker
+  heartbeats the job lease every `JOB_HEARTBEAT_INTERVAL_SECONDS` (lease
+  `JOB_LEASE_SECONDS`, default 300 s). Terminal transitions are fenced by
+  `(job id, status=processing, lease_owner)` via `UPDATE ... RETURNING id`, so a
+  reclaimed stale worker cannot overwrite the new owner's result or enqueue a
+  second webhook. A reconciler loop resets `processing` jobs whose lease
+  expired to `queued` (immediate re-run); retry backoff is full-jitter
+  exponential (`JOB_RETRY_BASE_SECONDS`/`JOB_RETRY_CAP_SECONDS`).
+- **Webhooks.** One terminal event per job (`ocr.request.completed` /
+  `ocr.request.failed`), unique `(job_id, event_type)` and stable
+  `evt_<request-id-hex>` event id. Envelope/headers/signature contract:
+  `docs/modules/ocr/webhooks.md`. Delivery claims use their own lease;
+  retryable statuses are network errors, 408/425/429/5xx; other 4xx (and 410)
+  dead-letter immediately; exhaustion ends in `dead`. Signing uses a single
+  shared `WEBHOOK_SIGNING_SECRET` (per-application secrets deferred until the
+  admin UI manages them).
+- **Idempotency.** `(application_id, idempotency_key)` stays the hard unique
+  key; reusing a key with a different `content_hash` returns 409
+  `IDEMPOTENCY_CONFLICT` instead of silently replaying. Without a key, identical
+  `(application, content_hash, processing signature)` submissions collapse to
+  the active request, and completed results are reused within
+  `CONTENT_DEDUPE_TTL_HOURS` (default 24 h); failed requests are never reused.
+- **Language routing.** Hints pass through one registry
+  (`modules/ocr/languages.py`) accepting ISO codes and D5 names; unknown hints
+  are a typed 400. Arabic installs the `rapidocr[rtl]` extra (python-bidi +
+  khatt); the Arabic golden fixture (`arabic_newspaper.jpg`) yields >0 lines
+  with Arabic characters via the PP-OCRv5 arabic rec swap.
+- **Sync soft-timeout.** Unchanged contract: timeout with `webhook_url` returns
+  the queued request with `meta.async_converted=true`; without a webhook it
+  returns 504 `OCR_TIMEOUT`. The job keeps running and delivers its webhook.
+- **Remaining launch steps (ops, not code):** set a strong
+  `WEBHOOK_SIGNING_SECRET` in the VPS `.env`, run `alembic upgrade head`
+  (0002), deploy `compose.prod.yml` at `/opt/apps/shared/ocr-gateway-service`,
+  run the memory soak against the full corpus (<2 GB worker RSS — the golden
+  RSS gate already passes), then cut traffic and retire the legacy weekly
+  restart cadence.

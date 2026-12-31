@@ -35,8 +35,8 @@ uv sync --all-groups
 ./scripts/setup-hooks.sh
 ```
 
-Set `DATABASE_URL` in `.env`. For the shared container network use the
-`xupyter-db` host.
+Set `DATABASE_URL` and a long random `WEBHOOK_SIGNING_SECRET` in `.env`
+(both required). For the shared container network use the `xupyter-db` host.
 
 ## Tasks
 
@@ -74,10 +74,23 @@ reports the table stage.
 - `tests/` - unit/integration tests
 - `api-collection/` - Bruno collection (admin auth/apps/keys/config, OCR data API, health)
 
+## Async jobs and webhooks
+
+Jobs are claimed with `FOR UPDATE SKIP LOCKED`, lease-heartbeated by the
+worker, reclaimed by a reconciler after lease expiry, and retried with
+jittered backoff. Terminal job state enqueues one HMAC-SHA256-signed webhook
+event (`ocr.request.completed` / `ocr.request.failed`) with stable event id,
+independent retries and a dead-letter state. Submission dedupe is the unique
+idempotency key (409 on key/content mismatch) plus content-hash collapse for
+identical active/recent requests. Language hints swap the rec model
+(`ar`/`zh`/`ja`/`ko`/`ru`/`hi`/`el`/`ta`/`te`/`th`/...). See
+[`docs/modules/ocr/webhooks.md`](docs/modules/ocr/webhooks.md) for headers,
+signature verification and retry semantics.
+
 ## Docs
 
 - Architecture: `docs/architecture.md`
-- OCR module: `docs/modules/ocr/` (requirements, overview, decisions)
+- OCR module: `docs/modules/ocr/` (requirements, overview, decisions, webhooks)
 - Benchmarks: `docs/benchmarks/ocr-benchmark-report.md`
 
 ## Endpoints
@@ -86,7 +99,7 @@ reports the table stage.
 - `GET /ready` - readiness (DB + fresh worker heartbeat; 503 on failure)
 - `POST /api/v1/admin/auth/bootstrap` / `login` / `logout`, `GET /api/v1/admin/auth/me` - admin cookie session + CSRF
 - `/api/v1/admin/applications`, `/api/v1/admin/applications/{id}/keys`, `/api/v1/admin/config` - admin CRUD (CSRF required)
-- `POST /api/v1/ocr/requests` (base64/URL) and `POST /api/v1/ocr/requests/upload` (multipart), `GET /api/v1/ocr/requests/{id}` - data API (Bearer API key); sync mode waits for the worker (timeout converts to async with `webhook_url`, else typed `OCR_TIMEOUT`), async queues a job; idempotent via `(application_id, idempotency_key)`
+- `POST /api/v1/ocr/requests` (base64/URL) and `POST /api/v1/ocr/requests/upload` (multipart), `GET /api/v1/ocr/requests/{id}` - data API (Bearer API key); sync mode waits for the worker (timeout converts to async with `webhook_url`, else typed `OCR_TIMEOUT`), async queues a job; idempotent via `(application_id, idempotency_key)` plus content-hash dedupe; `language_hint` selects the rec model
 
 Run migrations with `make db-migrate`; run the worker with `make worker`
 (separate process, `MALLOC_ARENA_MAX`/ORT thread caps, 2GB compose limit).

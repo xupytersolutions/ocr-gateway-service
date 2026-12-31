@@ -24,7 +24,7 @@ def _is_private_ip(ip: str) -> bool:
     )
 
 
-def validate_public_http_url(url: str, *, allow_http: bool) -> str:
+def validate_http_url_syntax(url: str, *, allow_http: bool) -> str:
     parsed = urlparse(url)
     scheme = (parsed.scheme or "").lower()
     if scheme not in {"https", "http"}:
@@ -36,6 +36,13 @@ def validate_public_http_url(url: str, *, allow_http: bool) -> str:
         raise UnsafeUrlError("URL host is required")
     if host.lower() in {"localhost"}:
         raise UnsafeUrlError("Localhost URLs are not allowed")
+    return url
+
+
+def validate_public_http_url(url: str, *, allow_http: bool) -> str:
+    validate_http_url_syntax(url, allow_http=allow_http)
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
 
     try:
         infos = socket.getaddrinfo(host, None)

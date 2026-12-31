@@ -49,3 +49,12 @@ class TableUnavailableError(AppError):
 class UnknownProviderError(AppError):
     def __init__(self, message: str = "Unknown OCR provider") -> None:
         super().__init__(code="UNKNOWN_PROVIDER", message=message, status_code=500)
+
+
+class UnsupportedLanguageError(AppError):
+    def __init__(self, language: str) -> None:
+        super().__init__(
+            code="UNSUPPORTED_LANGUAGE",
+            message=f"Unsupported language_hint: {language}",
+            status_code=400,
+        )

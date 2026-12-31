@@ -1,0 +1,55 @@
+meta {
+  name: Create async OCR request with webhook (Bearer API key)
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/v1/ocr/requests
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{appKey}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "source_type": "base64",
+    "content_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "filename": "page.png",
+    "idempotency_key": "demo-async-001",
+    "mode": "async",
+    "profile": "auto",
+    "language_hint": "en",
+    "webhook_url": "https://your-app.example.com/ocr-webhooks"
+  }
+}
+
+docs {
+  Async submission returns 201 with status `queued`; poll `ocr-requests/get`
+  for the result. When the job reaches a terminal state the worker POSTs a
+  signed event to `webhook_url`.
+
+  - `idempotency_key` replays the original request; reusing a key with
+    different content returns 409 `IDEMPOTENCY_CONFLICT`.
+  - Identical content without a key is content-hash deduped while queued and
+    for `CONTENT_DEDUPE_TTL_HOURS` after completion.
+  - `language_hint` accepts codes/names: ar/arabic, zh/ch, en, ja/japan,
+    ko/korean, ru/cyrillic, hi/devanagari, el, ta, te, th, eslav, latin.
+  - A sync request that exceeds `SYNC_TIMEOUT_SECONDS` with a `webhook_url`
+    is converted to async (`meta.async_converted: true`); without a webhook
+    it returns 504 `OCR_TIMEOUT`.
+
+  Verify webhook signatures with the shared `WEBHOOK_SIGNING_SECRET`; see
+  `docs/modules/ocr/webhooks.md`.
+}
+
+vars:post-response {
+  requestId: res.body.data.id
+}

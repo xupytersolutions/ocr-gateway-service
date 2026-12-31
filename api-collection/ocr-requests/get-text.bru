@@ -1,0 +1,19 @@
+meta {
+  name: Get OCR request as layout text (Bearer API key)
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/v1/ocr/requests/{{requestId}}?format=text
+  body: none
+  auth: bearer
+}
+
+params:query {
+  format: text
+}
+
+auth:bearer {
+  token: {{appKey}}
+}

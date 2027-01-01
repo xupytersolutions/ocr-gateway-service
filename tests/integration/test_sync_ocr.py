@@ -31,7 +31,7 @@ def _bootstrap(client: TestClient) -> str:
         },
     )
     assert r.status_code == 201
-    return r.json()["meta"]["csrfToken"]
+    return r.json()["data"]["csrfToken"]
 
 
 def _make_key(client: TestClient) -> str:
@@ -172,7 +172,7 @@ def test_sync_timeout_with_webhook_converts_to_async(
         headers={"Authorization": f"Bearer {key}"},
     )
     assert resp.status_code == 201
-    assert resp.json()["meta"]["async_converted"] is True
+    assert resp.json()["data"]["async_converted"] is True
     assert resp.json()["data"]["status"] == "queued"
 
 

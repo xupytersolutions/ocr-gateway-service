@@ -1,8 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import require_csrf
@@ -10,12 +9,22 @@ from app.core.errors import NotFoundError
 from app.core.security_utils import generate_api_key, utcnow
 from app.db.models.application import ApiKey, Application
 from app.db.session import get_db_session
+from app.modules.admin_keys import repository
 from app.modules.admin_keys.schemas import ApiKeyCreate, ApiKeyUpdate
+from app.shared.envelope import envelope
+from app.shared.filters import parse_bool_filter
+from app.shared.pagination import PageParams, page_params, sort_spec
 
 router = APIRouter(prefix="/admin", tags=["admin-keys"])
+Page = Annotated[PageParams, Depends(page_params)]
 
 
-def _out(key: ApiKey, *, raw_key: str | None = None) -> dict[str, object]:
+def _out(
+    key: ApiKey,
+    *,
+    raw_key: str | None = None,
+    rotated_from: UUID | None = None,
+) -> dict[str, object]:
     data: dict[str, object] = {
         "id": str(key.id),
         "application_id": str(key.application_id),
@@ -28,9 +37,12 @@ def _out(key: ApiKey, *, raw_key: str | None = None) -> dict[str, object]:
         "usage_count": key.usage_count,
         "last_used_at": key.last_used_at.isoformat() if key.last_used_at else None,
         "revoked_at": key.revoked_at.isoformat() if key.revoked_at else None,
+        "created_at": key.created_at.isoformat() if key.created_at else None,
     }
     if raw_key is not None:
         data["key"] = raw_key
+    if rotated_from is not None:
+        data["rotated_from_id"] = str(rotated_from)
     return data
 
 
@@ -50,32 +62,47 @@ async def _get_key(db: AsyncSession, app_id: UUID, key_id: UUID) -> ApiKey:
 
 @router.get("/applications/{app_id}/keys")
 async def list_keys(
+    request: Request,
     app_id: UUID,
+    page: Page,
     _: Annotated[object, Depends(require_csrf)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-) -> dict[str, object]:
+) -> Response:
     await _get_app(db, app_id)
-    keys = (
-        (
-            await db.execute(
-                select(ApiKey)
-                .where(ApiKey.application_id == app_id)
-                .order_by(ApiKey.created_at.desc())
-            )
-        )
-        .scalars()
-        .all()
+    is_active = parse_bool_filter(page.filters.get("is_active"), field="is_active")
+    sort_field, descending = sort_spec(
+        page,
+        default="created_at",
+        allowed={"created_at", "name", "last_used_at"},
+        default_desc=True,
     )
-    return {"data": [_out(k) for k in keys], "meta": {"count": len(keys)}}
+    keys, total = await repository.list_keys(
+        db,
+        app_id,
+        skip=page.skip,
+        limit=page.limit,
+        search=page.search,
+        is_active=is_active,
+        sort_field=sort_field,
+        descending=descending,
+    )
+    return envelope(
+        request,
+        [_out(key) for key in keys],
+        total=total,
+        skip=page.skip,
+        limit=page.limit,
+    )
 
 
 @router.post("/applications/{app_id}/keys", status_code=201)
 async def create_key(
+    request: Request,
     app_id: UUID,
     payload: ApiKeyCreate,
     _: Annotated[object, Depends(require_csrf)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-) -> dict[str, object]:
+) -> Response:
     await _get_app(db, app_id)
     raw, prefix, key_hash = generate_api_key()
     key = ApiKey(
@@ -90,17 +117,18 @@ async def create_key(
     db.add(key)
     await db.commit()
     await db.refresh(key)
-    return {"data": _out(key, raw_key=raw), "meta": {"note": "Key shown once"}}
+    return envelope(request, _out(key, raw_key=raw), status_code=201)
 
 
 @router.patch("/applications/{app_id}/keys/{key_id}")
 async def update_key(
+    request: Request,
     app_id: UUID,
     key_id: UUID,
     payload: ApiKeyUpdate,
     _: Annotated[object, Depends(require_csrf)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-) -> dict[str, object]:
+) -> Response:
     key = await _get_key(db, app_id, key_id)
     if payload.name is not None:
         key.name = payload.name.strip()
@@ -118,16 +146,17 @@ async def update_key(
         key.rate_limit_per_minute = payload.rate_limit_per_minute
     await db.commit()
     await db.refresh(key)
-    return {"data": _out(key), "meta": {}}
+    return envelope(request, _out(key))
 
 
 @router.post("/applications/{app_id}/keys/{key_id}/rotate", status_code=201)
 async def rotate_key(
+    request: Request,
     app_id: UUID,
     key_id: UUID,
     _: Annotated[object, Depends(require_csrf)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-) -> dict[str, object]:
+) -> Response:
     old = await _get_key(db, app_id, key_id)
     old.is_active = False
     old.revoked_at = utcnow()
@@ -144,4 +173,8 @@ async def rotate_key(
     db.add(new)
     await db.commit()
     await db.refresh(new)
-    return {"data": _out(new, raw_key=raw), "meta": {"rotated_from": str(old.id)}}
+    return envelope(
+        request,
+        _out(new, raw_key=raw, rotated_from=old.id),
+        status_code=201,
+    )

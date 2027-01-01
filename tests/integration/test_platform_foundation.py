@@ -16,7 +16,7 @@ def _bootstrap(client: TestClient) -> str:
         },
     )
     assert r.status_code == 201
-    return r.json()["meta"]["csrfToken"]
+    return r.json()["data"]["csrfToken"]
 
 
 def _login(client: TestClient) -> str:
@@ -25,7 +25,7 @@ def _login(client: TestClient) -> str:
         json={"email": "admin@example.com", "password": "password-12345"},
     )
     assert r.status_code == 200
-    return r.json()["meta"]["csrfToken"]
+    return r.json()["data"]["csrfToken"]
 
 
 def test_bootstrap_login_me_flow(client: TestClient) -> None:
@@ -120,7 +120,7 @@ def test_app_key_and_authenticated_ocr_request(client: TestClient) -> None:
         headers={"Authorization": f"Bearer {raw_key}"},
     )
     assert again.status_code == 201
-    assert again.json()["meta"]["idempotent"] is True
+    assert again.json()["data"]["idempotent"] is True
     assert again.json()["data"]["id"] == req_id
 
     fetched = client.get(

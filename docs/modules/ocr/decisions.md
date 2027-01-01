@@ -191,7 +191,7 @@ not a separate engine.
   khatt); the Arabic golden fixture (`arabic_newspaper.jpg`) yields >0 lines
   with Arabic characters via the PP-OCRv5 arabic rec swap.
 - **Sync soft-timeout.** Unchanged contract: timeout with `webhook_url` returns
-  the queued request with `meta.async_converted=true`; without a webhook it
+  the queued request with `data.async_converted=true`; without a webhook it
   returns 504 `OCR_TIMEOUT`. The job keeps running and delivers its webhook.
 - **Remaining launch steps (ops, not code):** set a strong
   `WEBHOOK_SIGNING_SECRET` in the VPS `.env`, run `alembic upgrade head`

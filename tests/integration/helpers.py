@@ -30,7 +30,7 @@ def bootstrap(client: TestClient) -> str:
         },
     )
     assert resp.status_code == 201, resp.text
-    return resp.json()["meta"]["csrfToken"]
+    return resp.json()["data"]["csrfToken"]
 
 
 def create_app_key(client: TestClient, name: str = "billing") -> str:

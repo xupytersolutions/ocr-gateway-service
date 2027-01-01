@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool
     rate_limit_requests: int = Field(gt=0)
     rate_limit_window_seconds: int = Field(gt=0)
+    csrf_enabled: bool = True
     bootstrap_token: str = Field(min_length=16)
 
     # Admin session
@@ -35,6 +36,11 @@ class Settings(BaseSettings):
     csrf_header_name: str = "X-CSRF-Token"
     session_ttl_hours: int = Field(default=12, gt=0)
     cookie_secure: bool = False
+
+    # Pagination and readiness
+    default_page_size: int = Field(default=20, ge=1)
+    max_page_size: int = Field(default=100, ge=1, le=500)
+    ready_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
 
     # Worker / runtime guardrails
     worker_id: str = "worker-1"

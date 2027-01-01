@@ -1,7 +1,7 @@
 # OCR Gateway Service
 
 Provider-agnostic OCR gateway for Xupyter applications: extract text, tables,
-and layout from images and PDFs through OnnxTR/Tesseract providers, sync or
+and layout from images and PDFs through RapidOCR/OpenCV providers, sync or
 async with webhook delivery. Independent rebuild on the Xupyter FastAPI
 stack; legacy `ocr-service` is a functionality reference only.
 
@@ -37,6 +37,12 @@ uv sync --all-groups
 
 Set `DATABASE_URL` and a long random `WEBHOOK_SIGNING_SECRET` in `.env`
 (both required). For the shared container network use the `xupyter-db` host.
+
+Integration tests are Postgres-first. They use `TEST_DATABASE_URL` and default
+to `postgresql+asyncpg://zaid@/ocr_gateway_test?host=/var/run/postgresql`;
+create the local database with `createdb ocr_gateway_test` or point
+`TEST_DATABASE_URL` at a disposable test database. The test schema is dropped,
+created, and truncated by the test fixtures.
 
 ## Tasks
 
@@ -90,16 +96,25 @@ signature verification and retry semantics.
 ## Docs
 
 - Architecture: `docs/architecture.md`
-- OCR module: `docs/modules/ocr/` (requirements, overview, decisions, webhooks)
+- Admin modules: [`admin-auth`](docs/modules/admin-auth/overview.md),
+  [`admin-applications`](docs/modules/admin-applications/overview.md),
+  [`admin-keys`](docs/modules/admin-keys/overview.md),
+  [`admin-config`](docs/modules/admin-config/overview.md)
+- Data API: [`ocr-requests`](docs/modules/ocr-requests/overview.md)
+- OCR engine module: `docs/modules/ocr/` (requirements, overview, decisions, webhooks)
 - Benchmarks: `docs/benchmarks/ocr-benchmark-report.md`
 
 ## Endpoints
 
+- `GET /` - service metadata
 - `GET /health` - liveness (process-only, no DB/model load)
 - `GET /ready` - readiness (DB + fresh worker heartbeat; 503 on failure)
-- `POST /api/v1/admin/auth/bootstrap` / `login` / `logout`, `GET /api/v1/admin/auth/me` - admin cookie session + CSRF
-- `/api/v1/admin/applications`, `/api/v1/admin/applications/{id}/keys`, `/api/v1/admin/config` - admin CRUD (CSRF required)
-- `POST /api/v1/ocr/requests` (base64/URL) and `POST /api/v1/ocr/requests/upload` (multipart), `GET /api/v1/ocr/requests/{id}` - data API (Bearer API key); sync mode waits for the worker (timeout converts to async with `webhook_url`, else typed `OCR_TIMEOUT`), async queues a job; idempotent via `(application_id, idempotency_key)` plus content-hash dedupe; `language_hint` selects the rec model
+- `POST /api/v1/admin/auth/bootstrap` / `login` / `logout`, `GET /api/v1/admin/auth/me` - admin cookie session + CSRF; CSRF token is in `data.csrfToken`
+- `/api/v1/admin/applications`, `/api/v1/admin/applications/{id}/keys`, `/api/v1/admin/config` - admin CRUD (CSRF required); list endpoints support `skip/limit/page/size/search/filter/sort` and return `meta.total/skip/limit`
+- `POST /api/v1/ocr/requests` (base64/URL) and `POST /api/v1/ocr/requests/upload` (multipart), `GET /api/v1/ocr/requests/{id}` - data API (Bearer API key); sync mode waits for the worker (timeout converts to async with `webhook_url`, else typed `OCR_TIMEOUT`), async queues a job; idempotent via `(application_id, idempotency_key)` plus content-hash dedupe; replay state is in `data.idempotent`, `data.deduped_by`, and `data.async_converted`; `language_hint` selects the rec model
+
+All business success responses use `{data, meta}` with `meta.requestId` and
+`meta.correlationId`; errors use `{data: {errors}, status, meta}`.
 
 Run migrations with `make db-migrate`; run the worker with `make worker`
 (separate process, `MALLOC_ARENA_MAX`/ORT thread caps, 2GB compose limit).

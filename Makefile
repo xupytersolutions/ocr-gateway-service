@@ -1,4 +1,4 @@
-.PHONY: install dev build lint format format-check typecheck test check db-migrate db-revision db-rollback worker
+.PHONY: install dev build lint format format-check typecheck test colint check db-migrate db-revision db-rollback worker
 
 install:
 	uv sync --all-groups
@@ -27,7 +27,14 @@ typecheck:
 test:
 	uv run pytest
 
-check: lint format-check typecheck test
+colint:
+	@if npx --yes --package=@xupytersolutions/colint@1.2.0 colint --version >/dev/null 2>&1; then \
+		npx --yes @xupytersolutions/colint@1.2.0 check --scope all --format text; \
+	else \
+		echo 'WARN: colint skipped (grant repo read access to @xupytersolutions/colint package for GITHUB_TOKEN)'; \
+	fi
+
+check: lint format-check typecheck colint test
 
 db-migrate:
 	uv run alembic upgrade head

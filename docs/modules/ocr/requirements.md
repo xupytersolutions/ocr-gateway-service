@@ -35,7 +35,7 @@ on KB conventions (see `decisions.md`). Benchmark gates come from
 | FR-09 | Reading-order/layout assembly (column-aware grouping) so multi-column pages do not interleave | P1 |
 | FR-10 | Page-level pipeline with per-page retry/checkpointing and partial results | P1 |
 | FR-11 | Quality-gated preprocessing ladder (D8): deskew, CLAHE, upscale, medium-model escalation; per-request profile including `none` | P1 |
-| FR-12 | Language routing via rec-model swap (D5): arabic, japan, korean, latin, cyrillic, devanagari, el, ta, te, th, eslav, ch/en multi | P1 |
+| FR-12 | Language routing via rec-model swap (D5): arabic, japan, korean, latin, cyrillic, devanagari, el, ta, te, th, eslav, ch/en multi; `language_hint=auto` selects script via Unicode heuristic + bounded zero-text fallback probes and returns resolved `language_detected` (doc-level, v1) | P1 |
 | FR-13 | PDF ingestion by PyMuPDF rasterization @200–300 dpi with page/size guards | P0 |
 | FR-14 | Temp document storage outside the DB, deleted after processing + TTL sweep; bytes never stored in Postgres | P0 |
 | FR-15 | Admin: cookie session + CSRF (bootstrap-first-admin), applications, hashed API keys (shown once, per-key limits/revoke/rotate/usage), runtime config, provider toggle/priority/circuit state, request history + stats | P0 |

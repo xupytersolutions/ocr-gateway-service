@@ -3,6 +3,8 @@ import pytest
 from app.modules.ocr.errors import UnsupportedLanguageError
 from app.modules.ocr.languages import (
     KNOWN_LANGUAGES,
+    detect_script_language,
+    is_auto_language,
     normalize_language_hint,
     rec_language,
 )
@@ -61,3 +63,28 @@ def test_unknown_language_rejected() -> None:
         normalize_language_hint("klingon")
     assert exc.value.status_code == 400
     assert exc.value.code == "UNSUPPORTED_LANGUAGE"
+
+
+def test_auto_hint_normalizes() -> None:
+    assert normalize_language_hint("auto") == "auto"
+    assert normalize_language_hint(" AUTO ") == "auto"
+    assert is_auto_language("auto")
+    assert not is_auto_language(None)
+    assert rec_language("auto") == "ch"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("مرحبا هذا اختبار", "arabic"),
+        ("Привет мир тест", "cyrillic"),
+        ("नमस्ते दुनिया", "devanagari"),
+        ("こんにちは世界", "japan"),
+        ("안녕하세요 세계", "korean"),
+        ("Hello world 123", "ch"),
+        ("", None),
+        ("12345 !!!", None),
+    ],
+)
+def test_detect_script_language(text: str, expected: str | None) -> None:
+    assert detect_script_language(text) == expected

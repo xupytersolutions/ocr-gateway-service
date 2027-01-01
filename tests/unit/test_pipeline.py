@@ -113,3 +113,115 @@ def test_factory_fake() -> None:
     assert provider.health_check() is True
     result = provider.execute(b"x", ProviderOptions())
     assert result.text == "FAKE OCR TEXT"
+
+
+class _LanguageAwareProvider:
+    name = "stub"
+    model_id = "stub-1"
+
+    def __init__(self) -> None:
+        from app.modules.ocr.contract import Capabilities
+
+        self.capabilities = Capabilities(
+            word_box=True, char_box=False, rec_tiers=("small",), languages=("ch", "arabic", "en")
+        )
+        self.calls: list[str | None] = []
+
+    def health_check(self) -> bool:
+        return True
+
+    def execute(self, image_bytes: bytes, options: ProviderOptions) -> ProviderResult:
+        self.calls.append(options.language_hint)
+        # Arabic rec reads Arabic; default rec returns nothing.
+        if options.language_hint == "arabic":
+            return ProviderResult(
+                lines=[
+                    OcrLine(
+                        text="مرحبا بالعالم",
+                        score=0.95,
+                        box=[[0.0, 0.0], [100.0, 0.0], [100.0, 20.0], [0.0, 20.0]],
+                    )
+                ],
+                elapsed_ms=1.0,
+            )
+        return ProviderResult(lines=[], elapsed_ms=1.0)
+
+
+def test_auto_language_falls_back_to_arabic_on_empty_default() -> None:
+    from app.modules.ocr.service import process_document
+
+    provider = _LanguageAwareProvider()
+    result = process_document(
+        _png_with_lines(0.0),
+        "png",
+        max_pages=5,
+        provider=provider,
+        profile="none",
+        language_hint="auto",
+    )
+    assert "مرحبا" in result.text
+    assert result.language_detected == "arabic"
+    assert "arabic" in provider.calls
+    assert any(a.rung.startswith("auto_detect_probe:") for a in result.metadata.attempts)
+
+
+class _LatinProvider:
+    name = "stub"
+    model_id = "stub-1"
+
+    def __init__(self) -> None:
+        from app.modules.ocr.contract import Capabilities
+
+        self.capabilities = Capabilities(
+            word_box=True, char_box=False, rec_tiers=("small",), languages=("ch", "en")
+        )
+        self.calls: list[str | None] = []
+
+    def health_check(self) -> bool:
+        return True
+
+    def execute(self, image_bytes: bytes, options: ProviderOptions) -> ProviderResult:
+        self.calls.append(options.language_hint)
+        return ProviderResult(
+            lines=[
+                OcrLine(
+                    text="Hello invoice total 100",
+                    score=0.98,
+                    box=[[0.0, 0.0], [100.0, 0.0], [100.0, 20.0], [0.0, 20.0]],
+                )
+            ],
+            elapsed_ms=1.0,
+        )
+
+
+def test_auto_language_keeps_default_for_latin_no_rerun() -> None:
+    from app.modules.ocr.service import process_document
+
+    provider = _LatinProvider()
+    result = process_document(
+        _png_with_lines(0.0),
+        "png",
+        max_pages=5,
+        provider=provider,
+        profile="none",
+        language_hint="auto",
+    )
+    assert result.text == "Hello invoice total 100"
+    assert result.language_detected == "ch"
+    assert provider.calls == [None]  # single pass, default rec
+
+
+def test_explicit_language_hint_preserved() -> None:
+    from app.modules.ocr.service import process_document
+
+    provider = _LatinProvider()
+    result = process_document(
+        _png_with_lines(0.0),
+        "png",
+        max_pages=5,
+        provider=provider,
+        profile="none",
+        language_hint="ar",
+    )
+    assert result.language_detected == "arabic"
+    assert provider.calls == ["arabic"]

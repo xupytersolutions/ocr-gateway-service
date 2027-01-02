@@ -18,7 +18,8 @@ from app.modules.ocr_requests import dedupe, repository
 from app.modules.ocr_requests.presenter import RequestResult, request_out
 from app.modules.ocr_requests.schemas import OcrCreateRequest
 from app.modules.ocr_requests.source_loader import resolve_content, validate_document
-from app.modules.ocr_requests.waiter import TERMINAL_STATUSES, wait_for_completion
+from app.modules.ocr_requests.submission_replay import find_replay
+from app.modules.ocr_requests.waiter import wait_for_completion
 
 
 async def submit_bytes(
@@ -48,61 +49,68 @@ async def submit_bytes(
     signature = dedupe.processing_signature(
         profile=profile, language_hint=language_hint, max_pages=max_pages
     )
+    replay = await find_replay(
+        session,
+        principal,
+        idempotency_key=idempotency_key,
+        content_hash=content_hash,
+        signature=signature,
+        webhook_url=webhook_url,
+        mode=mode,
+        response_format=response_format,
+    )
+    if replay is not None:
+        return replay
 
-    if idempotency_key:
-        existing = await repository.get_by_idempotency(
-            session, principal.application.id, idempotency_key
-        )
-        if existing is not None:
-            if existing.content_hash and existing.content_hash != content_hash:
-                raise ConflictError(
-                    "IDEMPOTENCY_CONFLICT",
-                    "Idempotency key was already used with different content",
-                )
-            if mode == "sync" and existing.status not in TERMINAL_STATUSES:
-                return await wait_for_completion(
-                    session,
-                    existing,
-                    has_webhook=bool(existing.webhook_url),
-                    idempotent=True,
-                    response_format=response_format,
-                )
-            if mode == "sync" and existing.status == "failed":
-                return await wait_for_completion(
-                    session,
-                    existing,
-                    has_webhook=False,
-                    idempotent=True,
-                    response_format=response_format,
-                )
-            return RequestResult(
-                data=request_out(existing, response_format=response_format),
-                idempotent=True,
-            )
-    else:
-        duplicate = await dedupe.find_content_duplicate(
-            session,
-            principal.application.id,
-            content_hash,
-            signature,
-            webhook_url=webhook_url,
-        )
-        if duplicate is not None:
-            if mode == "sync" and duplicate.status not in TERMINAL_STATUSES:
-                return await wait_for_completion(
-                    session,
-                    duplicate,
-                    has_webhook=bool(duplicate.webhook_url),
-                    idempotent=True,
-                    deduped_by="content_hash",
-                    response_format=response_format,
-                )
-            return RequestResult(
-                data=request_out(duplicate, response_format=response_format),
-                idempotent=True,
-                deduped_by="content_hash",
-            )
+    row = _store_queued_request(
+        principal,
+        content,
+        content_hash=content_hash,
+        source_type=source_type,
+        filename=filename,
+        idempotency_key=idempotency_key,
+        webhook_url=webhook_url,
+        mode=mode,
+        fmt=fmt,
+        profile=profile,
+        language_hint=language_hint,
+        max_pages=max_pages,
+    )
+    recovered = await _create_or_recover_request(
+        session,
+        row,
+        principal=principal,
+        idempotency_key=idempotency_key,
+        content_hash=content_hash,
+        response_format=response_format,
+    )
+    if recovered is not None:
+        return recovered
 
+    return await _respond_after_create(
+        session,
+        row,
+        mode=mode,
+        webhook_url=webhook_url,
+        response_format=response_format,
+    )
+
+
+def _store_queued_request(
+    principal: ApiPrincipal,
+    content: bytes,
+    *,
+    content_hash: str,
+    source_type: str,
+    filename: str | None,
+    idempotency_key: str | None,
+    webhook_url: str | None,
+    mode: Literal["sync", "async"],
+    fmt: str,
+    profile: str,
+    language_hint: str | None,
+    max_pages: int,
+) -> OcrRequest:
     row = OcrRequest(
         id=uuid4(),
         application_id=principal.application.id,
@@ -125,18 +133,30 @@ async def submit_bytes(
         "max_pages": max_pages,
         "provider": settings.ocr_provider,
     }
+    return row
+
+
+async def _create_or_recover_request(
+    session: AsyncSession,
+    row: OcrRequest,
+    *,
+    principal: ApiPrincipal,
+    idempotency_key: str | None,
+    content_hash: str,
+    response_format: str,
+) -> RequestResult | None:
     try:
         await repository.create_request_with_job(session, row)
-    except IntegrityError:
+    except IntegrityError as exc:
         await session.rollback()
         storage.delete_request_files(row.id)
         if not idempotency_key:
-            raise
+            raise exc
         found = await repository.get_by_idempotency(
             session, principal.application.id, idempotency_key
         )
         if found is None:
-            raise
+            raise exc
         if found.content_hash and found.content_hash != content_hash:
             raise ConflictError(
                 "IDEMPOTENCY_CONFLICT",
@@ -146,7 +166,17 @@ async def submit_bytes(
             data=request_out(found, response_format=response_format),
             idempotent=True,
         )
+    return None
 
+
+async def _respond_after_create(
+    session: AsyncSession,
+    row: OcrRequest,
+    *,
+    mode: Literal["sync", "async"],
+    webhook_url: str | None,
+    response_format: str,
+) -> RequestResult:
     if mode == "async":
         return RequestResult(data=request_out(row, response_format=response_format))
     return await wait_for_completion(

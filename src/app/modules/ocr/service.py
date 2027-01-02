@@ -7,16 +7,8 @@ from app.modules.ocr.errors import TableUnavailableError
 from app.modules.ocr.factory import get_table_provider
 from app.modules.ocr.ingest import rasterize_pdf
 from app.modules.ocr.layout import build_blocks, reading_order
-from app.modules.ocr.preprocess import (
-    decode_image,
-    denoise_clahe,
-    deskew,
-    encode_png,
-    estimate_skew_degrees,
-    image_size,
-    median_line_height,
-    upscale,
-)
+from app.modules.ocr.page_attempts import run_attempt, run_fallback_ladder
+from app.modules.ocr.preprocess import decode_image, estimate_skew_degrees, image_size
 from app.modules.ocr.table_extract import apply_table_blocks, extract_tables
 from app.modules.ocr.types import (
     Attempt,
@@ -25,126 +17,24 @@ from app.modules.ocr.types import (
     OcrResult,
     PageResult,
     Profile,
-    ProviderOptions,
     ProviderResult,
     RecTier,
     Table,
 )
 
 
-def _run_attempt(
+def _build_page_tables(
     provider: OcrProvider,
-    arr: Any,
-    *,
-    page: int,
-    rung: str,
-    language_hint: str | None,
-    rec_tier: str = "small",
-) -> tuple[ProviderResult, Attempt]:
-    started = time.perf_counter()
-    options = ProviderOptions(
-        rec_tier=rec_tier,  # pyright: ignore[reportArgumentType]
-        language_hint=language_hint,
-        return_word_box=True,
-    )
-    result = provider.execute(encode_png(arr), options)
-    attempt = Attempt(
-        page=page,
-        rung=rung,
-        avg_score=result.avg_score,
-        duration_ms=(time.perf_counter() - started) * 1000,
-    )
-    return result, attempt
-
-
-def _process_page(
-    page_bytes: bytes,
+    best: ProviderResult,
+    best_arr: Any,
     page_index: int,
-    provider: OcrProvider,
     *,
-    profile: Profile,
+    blocks: list[LayoutBlock],
+    warnings: list[str],
+    best_tier: RecTier,
     language_hint: str | None,
-    table_provider: TableProvider | None = None,
-) -> tuple[PageResult, list[Attempt], list[str], list[LayoutBlock], list[Table], float]:
-    arr = decode_image(page_bytes)
-    width, height = image_size(arr)
-    threshold = settings.ocr_confidence_threshold
-    angle = estimate_skew_degrees(arr) if profile == "auto" else 0.0
-
-    attempts: list[Attempt] = []
-    best, best_attempt = _run_attempt(
-        provider, arr, page=page_index, rung="raw", language_hint=language_hint
-    )
-    attempts.append(best_attempt)
-    best_arr: Any = arr
-    best_tier: RecTier = "small"
-
-    needs_ladder = profile == "auto" and (
-        abs(angle) >= settings.ocr_skew_threshold_degrees
-        or best.avg_score < threshold
-        or not best.lines
-    )
-    if needs_ladder:
-        current = arr
-        rung_names: list[str] = []
-        if abs(angle) >= settings.ocr_skew_threshold_degrees:
-            current = deskew(current, angle)
-            rung_names.append("deskew")
-        current = denoise_clahe(current)
-        rung_names.append("denoise_clahe")
-        candidates: list[tuple[Any, str, str]] = [(current, "+".join(rung_names), "small")]
-        if best.lines and median_line_height(best.lines) < 24:
-            candidates.append((upscale(current), "+".join(rung_names) + "+upscale", "small"))
-        for cand_arr, rung, tier in candidates:
-            result, attempt = _run_attempt(
-                provider,
-                cand_arr,
-                page=page_index,
-                rung=rung,
-                language_hint=language_hint,
-                rec_tier=tier,
-            )
-            attempts.append(attempt)
-            if result.avg_score > best.avg_score:
-                best, best_attempt, best_arr = result, attempt, cand_arr
-                best_tier = "medium" if tier == "medium" else "small"
-        if best.avg_score < threshold and "medium" in provider.capabilities.rec_tiers:
-            result, attempt = _run_attempt(
-                provider,
-                current,
-                page=page_index,
-                rung="medium_rec",
-                language_hint=language_hint,
-                rec_tier="medium",
-            )
-            attempts.append(attempt)
-            if result.avg_score > best.avg_score:
-                best, best_attempt, best_arr, best_tier = result, attempt, current, "medium"
-        elif best.avg_score < threshold:
-            attempts.append(
-                Attempt(
-                    page=page_index,
-                    rung="medium_rec",
-                    avg_score=best.avg_score,
-                    duration_ms=0.0,
-                    status="skipped",
-                )
-            )
-    best_attempt.status = "selected"
-    for attempt in attempts:
-        if attempt is not best_attempt and attempt.status == "selected":
-            attempt.status = "rejected"
-
-    warnings: list[str] = []
-    if not best.lines:
-        warnings.append(f"page {page_index}: no text detected")
-    elif best.avg_score < threshold:
-        warnings.append(
-            f"page {page_index}: low confidence ({best.avg_score:.2f}); result may be unreliable"
-        )
-    order = reading_order(best.lines)
-    page_text = "\n".join(best.lines[i].text for i in order)
-    blocks = build_blocks(best.lines, page_index)
+    table_provider: TableProvider | None,
+) -> tuple[list[LayoutBlock], list[Table], float]:
     tables: list[Table] = []
     consumed: list[int] = []
     tables_ms = 0.0
@@ -165,6 +55,74 @@ def _process_page(
             tables = []
         if tables:
             blocks = apply_table_blocks(blocks, tables, consumed, page_index)
+    return blocks, tables, tables_ms
+
+
+def _process_page(
+    page_bytes: bytes,
+    page_index: int,
+    provider: OcrProvider,
+    *,
+    profile: Profile,
+    language_hint: str | None,
+    table_provider: TableProvider | None = None,
+) -> tuple[PageResult, list[Attempt], list[str], list[LayoutBlock], list[Table], float]:
+    arr = decode_image(page_bytes)
+    width, height = image_size(arr)
+    threshold = settings.ocr_confidence_threshold
+    angle = estimate_skew_degrees(arr) if profile == "auto" else 0.0
+
+    attempts: list[Attempt] = []
+    best, best_attempt = run_attempt(
+        provider, arr, page=page_index, rung="raw", language_hint=language_hint
+    )
+    attempts.append(best_attempt)
+    best_arr: Any = arr
+    best_tier: RecTier = "small"
+
+    needs_ladder = profile == "auto" and (
+        abs(angle) >= settings.ocr_skew_threshold_degrees
+        or best.avg_score < threshold
+        or not best.lines
+    )
+    if needs_ladder:
+        best, best_attempt, best_arr, best_tier = run_fallback_ladder(
+            provider,
+            arr,
+            page_index=page_index,
+            best=best,
+            best_attempt=best_attempt,
+            angle=angle,
+            threshold=threshold,
+            language_hint=language_hint,
+            attempts=attempts,
+        )
+    best_attempt.status = "selected"
+    for attempt in attempts:
+        if attempt is not best_attempt and attempt.status == "selected":
+            attempt.status = "rejected"
+
+    warnings: list[str] = []
+    if not best.lines:
+        warnings.append(f"page {page_index}: no text detected")
+    elif best.avg_score < threshold:
+        warnings.append(
+            f"page {page_index}: low confidence ({best.avg_score:.2f}); result may be unreliable"
+        )
+    order = reading_order(best.lines)
+    page_text = "\n".join(best.lines[i].text for i in order)
+    blocks = build_blocks(best.lines, page_index)
+    blocks, tables, tables_ms = _build_page_tables(
+        provider,
+        best,
+        best_arr,
+        page_index,
+        blocks=blocks,
+        warnings=warnings,
+        best_tier=best_tier,
+        language_hint=language_hint,
+        table_provider=table_provider,
+    )
     page_result = PageResult(
         page=page_index,
         width=width,

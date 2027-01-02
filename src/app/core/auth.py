@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.errors import AppError
 from app.core.rate_limit import enforce_rate_limit
-from app.core.security_utils import constant_time_equals, hash_token, utcnow
+from app.core.security_utils import constant_time_equals, hash_token
+from app.core.time_utils import utcnow
 from app.db.models.admin import Admin, AdminSession
 from app.db.models.application import ApiKey, Application
 from app.db.session import get_db_session

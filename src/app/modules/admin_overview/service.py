@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.constants import DEFAULT_WINDOW_HOURS, SERVICE_NAME
 from app.core.errors import AppError, NotFoundError
-from app.core.security_utils import utcnow
+from app.core.time_utils import utcnow
 from app.db.models.application import Application
 from app.modules.admin_overview import details_repository, repository
 

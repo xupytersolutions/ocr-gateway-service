@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import base64
 
-import httpx
-
 from app.config import settings
+from app.core.http_client import HttpClientError, fetch_bytes
 from app.core.ssrf import validate_public_http_url
 from app.modules.ocr.errors import OcrBadRequestError, UrlFetchError
 from app.modules.ocr.ingest import assert_pdf_page_limit, detect_format
@@ -15,14 +14,12 @@ async def fetch_url(url: str) -> bytes:
     safe = validate_public_http_url(url, allow_http=settings.url_allow_http)
     max_bytes = settings.url_fetch_max_bytes
     try:
-        async with httpx.AsyncClient(
+        content = await fetch_bytes(
+            safe,
             timeout=settings.url_fetch_timeout_seconds,
             follow_redirects=False,
-        ) as client:
-            resp = await client.get(safe)
-            resp.raise_for_status()
-            content = resp.content
-    except httpx.HTTPError as exc:
+        )
+    except HttpClientError as exc:
         raise UrlFetchError() from exc
     if len(content) > max_bytes:
         raise OcrBadRequestError("Fetched document exceeds size limit", "DOCUMENT_TOO_LARGE")

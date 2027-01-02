@@ -3,67 +3,8 @@ project:
   name: ocr-gateway-service
 reference: https://github.com/xupytersolutions/xupyter-knowledge-base
 languages:
+  - typescript
   - python
 scope:
   default: changed
   base_branch: main
-ignore:
-  - "**/dist/**"
-  - "**/node_modules/**"
-  - "**/.git/**"
-  - "**/__pycache__/**"
-  - "**/.venv/**"
-  - "**/.pytest_cache/**"
-  - "**/.ruff_cache/**"
-  - "**/alembic/**"
-  - "**/tests/**"
-rules:
-  structure:
-    max_file_lines: 250
-    max_functions: 16
-    max_function_lines: 80
-    max_nesting: 5
-
-  config:
-    hardcoded_allowlist:
-      - "**/config/**"
-      - "**/constants.py"
-      - "**/tests/**"
-      - "**/scripts/**"
-      - "**/alembic/**"
-    env_allowlist:
-      - "**/config/**"
-      - "**/*.config.*"
-      - "**/config.*"
-      - "**/env.*"
-      - "**/.env.*"
-      - "**/tests/**"
-      - "**/scripts/**"
-      - "**/alembic/**"
-  errors:
-    allowlist:
-      - "**/tests/**"
-      - "**/*.test.*"
-      - "**/*.spec.*"
-      - "**/scripts/**"
-      - "**/alembic/**"
-  logging:
-    allow_print:
-      - "**/scripts/**"
-      - "**/cli/**"
-      - "**/bin/**"
-      - "**/tests/**"
-  http:
-    client_allowlist:
-      - "**/client/**"
-      - "**/sdk/**"
-      - "**/http/**"
-      - "**/core/http_client.py"
-      - "**/modules/ocr_requests/source_loader.py"
-      - "**/modules/webhooks/sender.py"
-
-  api:
-    validation: false
-    collection:
-      enabled: false
-      dir: api-collection

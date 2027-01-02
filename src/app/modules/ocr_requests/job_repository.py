@@ -4,7 +4,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security_utils import utcnow
+from app.core.time_utils import utcnow
 from app.db.models.enums import JobStatus
 from app.db.models.ocr import Job, OcrRequest, WebhookDelivery
 

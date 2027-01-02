@@ -3,9 +3,8 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
-import httpx
-
 from app.config import settings
+from app.core.http_client import HttpClientError, HttpClientTimeoutError, post_bytes
 from app.modules.webhooks.signing import serialize_payload, sign_payload
 
 
@@ -54,11 +53,15 @@ async def post_webhook(
         signature=signature,
     )
     try:
-        async with httpx.AsyncClient(timeout=settings.webhook_timeout_seconds) as client:
-            response = await client.post(url, content=body, headers=headers)
-    except httpx.TimeoutException as exc:
+        response = await post_bytes(
+            url,
+            content=body,
+            headers=headers,
+            timeout=settings.webhook_timeout_seconds,
+        )
+    except HttpClientTimeoutError as exc:
         return WebhookResponse(None, f"Request timed out: {exc}")
-    except httpx.HTTPError as exc:
+    except HttpClientError as exc:
         return WebhookResponse(None, f"Request failed: {exc}")
     if 200 <= response.status_code < 300:
         return WebhookResponse(response.status_code, None)

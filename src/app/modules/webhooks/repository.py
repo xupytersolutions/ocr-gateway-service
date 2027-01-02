@@ -7,7 +7,7 @@ from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.constants import WEBHOOK_PROCESSING as PROCESSING
-from app.core.security_utils import utcnow
+from app.core.time_utils import utcnow
 from app.db.models.enums import WebhookDeliveryStatus
 from app.db.models.ocr import WebhookDelivery
 

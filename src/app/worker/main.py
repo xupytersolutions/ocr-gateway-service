@@ -24,7 +24,7 @@ logger = get_logger("app.worker")
 
 
 async def _beat(worker_id: str, status: str) -> None:
-    from app.core.security_utils import utcnow
+    from app.core.time_utils import utcnow
 
     async with SessionLocal() as session:
         stmt = pg_insert(WorkerHeartbeat).values(

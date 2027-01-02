@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import require_csrf
 from app.core.errors import NotFoundError
-from app.core.security_utils import generate_api_key, utcnow
+from app.core.security_utils import generate_api_key
+from app.core.time_utils import utcnow
 from app.db.models.application import ApiKey, Application
 from app.db.session import get_db_session
 from app.modules.admin_keys import repository

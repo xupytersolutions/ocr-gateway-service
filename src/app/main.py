@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import api_router
 from app.config import settings
 from app.core.app_logging import configure_logging
-from app.core.errors import register_exception_handlers
+from app.core.error_handlers import register_exception_handlers
 from app.core.middleware import RequestLoggingMiddleware
 from app.core.request_capture import RequestCaptureMiddleware
 from app.core.security import RateLimitMiddleware, SecurityHeadersMiddleware

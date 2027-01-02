@@ -16,7 +16,7 @@ from app.config.constants import (
     OUTCOME_RETRIED,
 )
 from app.core.backoff import jittered_backoff
-from app.core.security_utils import utcnow
+from app.core.time_utils import utcnow
 from app.db.models.ocr import Job, OcrRequest
 from app.modules.ocr_requests import job_repository
 from app.modules.ocr_requests.presenter import request_out

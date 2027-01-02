@@ -6,7 +6,14 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from app.config import settings
+
+class _AppName:
+    value = "ocr-gateway-service"
+
+
+def _set_app_name(name: str) -> None:
+    _AppName.value = name
+
 
 request_id_ctx: ContextVar[str | None] = ContextVar("request_id", default=None)
 correlation_id_ctx: ContextVar[str | None] = ContextVar("correlation_id", default=None)
@@ -81,7 +88,7 @@ class JsonFormatter(logging.Formatter):
             "level": record.levelname,
             "logger": record.name,
             "message": sanitize_message(record.getMessage()),
-            "service": settings.app_name,
+            "service": _AppName.value,
         }
         for key, value in _context().items():
             if value is not None:
@@ -104,16 +111,17 @@ class ContextFilter(logging.Filter):
         return True
 
 
-def configure_logging() -> None:
+def configure_logging(*, app_name: str, log_enabled: bool, log_level: str, log_format: str) -> None:
     root = logging.getLogger()
     root.handlers.clear()
-    if not settings.log_enabled:
+    _set_app_name(app_name)
+    if not log_enabled:
         root.setLevel(logging.CRITICAL)
         root.addHandler(logging.NullHandler())
         return
-    root.setLevel(settings.log_level.upper())
+    root.setLevel(log_level.upper())
     handler: logging.Handler = logging.StreamHandler(sys.stdout)
-    if settings.log_format.lower() == "json":
+    if log_format.lower() == "json":
         handler.setFormatter(JsonFormatter())
     else:
         handler.setFormatter(

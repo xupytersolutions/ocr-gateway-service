@@ -3,9 +3,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from app.config.constants import AUTO_FALLBACK_CANDIDATES
 from app.modules.ocr.errors import ProviderExecutionError, ProviderUnavailableError
 from app.modules.ocr.languages import (
-    AUTO_FALLBACK_CANDIDATES,
     detect_script_language,
     rec_language,
 )

@@ -10,11 +10,16 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.config import settings
 from app.config.runtime import apply_worker_environment
-from app.core.logging import configure_logging, get_logger
+from app.core.app_logging import configure_logging, get_logger
 from app.db.models.ocr import WorkerHeartbeat
 from app.db.session import SessionLocal
 
-configure_logging()
+configure_logging(
+    app_name=settings.app_name,
+    log_enabled=settings.log_enabled,
+    log_level=settings.log_level,
+    log_format=settings.log_format,
+)
 logger = get_logger("app.worker")
 
 

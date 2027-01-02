@@ -18,7 +18,7 @@ from app.config import settings
 from app.modules.ocr.contract import BBox, TableRegion
 from app.modules.ocr.errors import TableUnavailableError
 
-LABELS: tuple[str, ...] = (
+_LABELS: tuple[str, ...] = (
     "abstract",
     "algorithm",
     "aside_text",
@@ -45,18 +45,18 @@ LABELS: tuple[str, ...] = (
     "vertical_text",
     "vision_footnote",
 )
-TABLE_LABEL = "table"
-SCORE_THRESHOLD = 0.5
-INPUT_SIZE = 800
+_TABLE_LABEL = "table"
+_SCORE_THRESHOLD = 0.5
+_INPUT_SIZE = 800
 
 
 def decode_detections(
-    rows: Any, width: int, height: int, threshold: float = SCORE_THRESHOLD
+    rows: Any, width: int, height: int, threshold: float = _SCORE_THRESHOLD
 ) -> list[TableRegion]:
     """Decode raw bbox_pred rows into table regions (pure, unit-testable)."""
     import numpy as np
 
-    table_id = LABELS.index(TABLE_LABEL)
+    table_id = _LABELS.index(_TABLE_LABEL)
     arr = np.asarray(rows, dtype=float)
     if arr.ndim != 2 or arr.shape[0] == 0 or arr.shape[1] < 6:
         return []
@@ -80,7 +80,7 @@ def decode_detections(
         )
         if bbox[2] - bbox[0] < 20 or bbox[3] - bbox[1] < 20:
             continue
-        regions.append(TableRegion(bbox=bbox, confidence=score, label=TABLE_LABEL))
+        regions.append(TableRegion(bbox=bbox, confidence=score, label=_TABLE_LABEL))
     regions.sort(key=lambda r: -r.confidence)
     kept: list[TableRegion] = []
     for region in regions:
@@ -161,12 +161,14 @@ class DocLayoutRegionDetector:
         import cv2
         import numpy as np
 
-        resized = cv2.resize(arr, (INPUT_SIZE, INPUT_SIZE), interpolation=cv2.INTER_CUBIC)
+        resized = cv2.resize(arr, (_INPUT_SIZE, _INPUT_SIZE), interpolation=cv2.INTER_CUBIC)
         tensor = resized[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255.0
         inputs = {
             "image": tensor,
-            "im_shape": np.array([[INPUT_SIZE, INPUT_SIZE]], dtype=np.float32),
-            "scale_factor": np.array([[INPUT_SIZE / height, INPUT_SIZE / width]], dtype=np.float32),
+            "im_shape": np.array([[_INPUT_SIZE, _INPUT_SIZE]], dtype=np.float32),
+            "scale_factor": np.array(
+                [[_INPUT_SIZE / height, _INPUT_SIZE / width]], dtype=np.float32
+            ),
         }
         started = time.perf_counter()
         try:

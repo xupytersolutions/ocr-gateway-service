@@ -8,12 +8,9 @@ from uuid import UUID
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config.constants import P95, RATE_LIMIT_STATUS, SERVER_ERROR_STATUS
 from app.db.models.application import Application
 from app.db.models.request_log import ApiRequestLog
-
-SERVER_ERROR_STATUS = 500
-RATE_LIMIT_STATUS = 429
-P95 = 0.95
 
 
 def _conditions(start: datetime, end: datetime, application_id: UUID | None = None) -> list[Any]:

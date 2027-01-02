@@ -8,8 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.config import settings
+from app.core.app_logging import configure_logging
 from app.core.errors import register_exception_handlers
-from app.core.logging import configure_logging
 from app.core.middleware import RequestLoggingMiddleware
 from app.core.request_capture import RequestCaptureMiddleware
 from app.core.security import RateLimitMiddleware, SecurityHeadersMiddleware
@@ -34,7 +34,12 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
 
 
 def create_app() -> FastAPI:
-    configure_logging()
+    configure_logging(
+        app_name=settings.app_name,
+        log_enabled=settings.log_enabled,
+        log_level=settings.log_level,
+        log_format=settings.log_format,
+    )
     app = FastAPI(title=settings.app_name, version=_service_version(), lifespan=lifespan)
     app.add_middleware(
         RateLimitMiddleware,

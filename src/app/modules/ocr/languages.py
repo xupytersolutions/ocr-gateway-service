@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from types import MappingProxyType
 
+from app.config.constants import AUTO_LANGUAGE
 from app.modules.ocr.errors import UnsupportedLanguageError
 
 V5_REC_LANGUAGES = frozenset(
@@ -21,8 +22,7 @@ V5_REC_LANGUAGES = frozenset(
     }
 )
 
-DEFAULT_LANGUAGE = "ch"
-AUTO_LANGUAGE = "auto"
+_DEFAULT_LANGUAGE = "ch"
 KNOWN_LANGUAGES = V5_REC_LANGUAGES | {"ch", "multi"}
 
 _ALIASES = MappingProxyType(
@@ -72,20 +72,6 @@ _ALIASES = MappingProxyType(
     }
 )
 
-# Bounded fallback candidates for auto-detect when pass-1 yields no readable text.
-AUTO_FALLBACK_CANDIDATES: tuple[str, ...] = (
-    "arabic",
-    "ch",
-    "en",
-    "cyrillic",
-    "devanagari",
-    "japan",
-    "korean",
-    "latin",
-    "el",
-    "th",
-)
-
 
 def normalize_language_hint(raw: str | None) -> str | None:
     """Map a client language hint/code to a RapidOCR rec language key.
@@ -119,8 +105,8 @@ def rec_language(hint: str | None) -> str:
     ``auto`` resolves to default for pass-1; actual selection happens in service.
     """
     if hint is None or hint == AUTO_LANGUAGE:
-        return DEFAULT_LANGUAGE
-    return normalize_language_hint(hint) or DEFAULT_LANGUAGE
+        return _DEFAULT_LANGUAGE
+    return normalize_language_hint(hint) or _DEFAULT_LANGUAGE
 
 
 def is_v5_rec(language: str) -> bool:
@@ -171,7 +157,7 @@ def detect_script_language(text: str) -> str | None:
 
     # CJK-only / Latin / mixed Latin+CJK -> default model is fine.
     if (counts["cjk"] + counts["latin"]) / total >= 0.45:
-        return DEFAULT_LANGUAGE
+        return _DEFAULT_LANGUAGE
     return None
 
 

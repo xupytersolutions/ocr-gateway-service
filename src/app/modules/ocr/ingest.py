@@ -1,8 +1,6 @@
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 from app.modules.ocr.errors import InvalidDocumentError, TooManyPagesError, UnsupportedFormatError
 
-FORMATS = ("pdf", "png", "jpeg", "bmp", "tiff")
-
 
 def detect_format(data: bytes) -> str:
     if data.startswith(b"%PDF-"):

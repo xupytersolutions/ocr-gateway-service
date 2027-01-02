@@ -2,6 +2,10 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+class SettingsValidationError(ValueError):
+    """Raised when runtime settings fail validation."""
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -103,7 +107,7 @@ class Settings(BaseSettings):
     def validate_app_env(cls, value: str) -> str:
         allowed = {"development", "test", "production"}
         if value not in allowed:
-            raise ValueError(f"app_env must be one of {sorted(allowed)}")
+            raise SettingsValidationError(f"app_env must be one of {sorted(allowed)}")
         return value
 
     @field_validator("log_level")
@@ -112,7 +116,7 @@ class Settings(BaseSettings):
         allowed = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
         normalized = value.upper()
         if normalized not in allowed:
-            raise ValueError(f"log_level must be one of {sorted(allowed)}")
+            raise SettingsValidationError(f"log_level must be one of {sorted(allowed)}")
         return normalized
 
     @field_validator("log_format")
@@ -120,7 +124,7 @@ class Settings(BaseSettings):
     def validate_log_format(cls, value: str) -> str:
         allowed = {"json", "text"}
         if value not in allowed:
-            raise ValueError(f"log_format must be one of {sorted(allowed)}")
+            raise SettingsValidationError(f"log_format must be one of {sorted(allowed)}")
         return value
 
     @field_validator(
@@ -138,7 +142,7 @@ class Settings(BaseSettings):
         allowed = {"rapidocr", "fake"}
         normalized = value.strip().lower()
         if normalized not in allowed:
-            raise ValueError(f"ocr_provider must be one of {sorted(allowed)}")
+            raise SettingsValidationError(f"ocr_provider must be one of {sorted(allowed)}")
         return normalized
 
     @field_validator("log_destination")
@@ -146,7 +150,7 @@ class Settings(BaseSettings):
     def validate_log_destination(cls, value: str) -> str:
         allowed = {"stdout"}
         if value not in allowed:
-            raise ValueError(f"log_destination must be one of {sorted(allowed)}")
+            raise SettingsValidationError(f"log_destination must be one of {sorted(allowed)}")
         return value
 
 

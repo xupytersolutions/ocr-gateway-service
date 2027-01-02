@@ -6,7 +6,8 @@ from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
-from app.core.logging import (
+from app.config.constants import CORRELATION_ID_HEADER, MAX_TRACE_ID_LENGTH, REQUEST_ID_HEADER
+from app.core.app_logging import (
     api_key_id_ctx,
     application_id_ctx,
     correlation_id_ctx,
@@ -17,10 +18,6 @@ from app.core.logging import (
 )
 
 logger = get_logger("app.http")
-
-REQUEST_ID_HEADER = "X-Request-ID"
-CORRELATION_ID_HEADER = "X-Correlation-ID"
-MAX_TRACE_ID_LENGTH = 64
 
 
 def _header_value(request: Request, name: str) -> str | None:

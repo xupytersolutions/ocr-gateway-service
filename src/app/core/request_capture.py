@@ -8,16 +8,14 @@ from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
-from app.core.logging import get_logger
+from app.config.constants import MAX_METHOD_LENGTH, MAX_PATH_LENGTH, MAX_REQUEST_ID_LENGTH
+from app.core.app_logging import get_logger
 from app.db.models.request_log import ApiRequestLog
 from app.db.session import SessionLocal
 
 logger = get_logger("app.request_capture")
 
 SKIP_PATHS = frozenset({"/", "/health", "/ready", "/docs", "/redoc", "/openapi.json"})
-MAX_METHOD_LENGTH = 10
-MAX_PATH_LENGTH = 500
-MAX_REQUEST_ID_LENGTH = 64
 
 
 def _application_uuid(request: Request) -> UUID | None:

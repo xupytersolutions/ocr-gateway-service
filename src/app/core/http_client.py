@@ -2,7 +2,7 @@ from collections.abc import AsyncIterator
 
 import httpx2
 
-from app.core.logging import correlation_id_ctx, request_id_ctx
+from app.core.app_logging import correlation_id_ctx, request_id_ctx
 
 
 def _trace_headers() -> dict[str, str]:

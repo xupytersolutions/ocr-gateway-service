@@ -3,9 +3,6 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-EVENT_REQUEST_COMPLETED = "ocr.request.completed"
-EVENT_REQUEST_FAILED = "ocr.request.failed"
-
 
 def event_id_for(request_id: UUID) -> str:
     return f"evt_{request_id.hex}"

@@ -11,6 +11,7 @@ from app.config import settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestLoggingMiddleware
+from app.core.request_capture import RequestCaptureMiddleware
 from app.core.security import RateLimitMiddleware, SecurityHeadersMiddleware
 from app.db.session import engine
 from app.modules.health.router import router as health_router
@@ -48,6 +49,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(RequestCaptureMiddleware)
     app.add_middleware(RequestLoggingMiddleware)
     register_exception_handlers(app)
 

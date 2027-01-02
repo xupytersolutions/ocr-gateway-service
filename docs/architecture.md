@@ -33,7 +33,8 @@ a functionality reference only.
 - [Admin auth](modules/admin-auth/overview.md),
   [applications](modules/admin-applications/overview.md),
   [API keys](modules/admin-keys/overview.md),
-  [runtime config](modules/admin-config/overview.md), and
+  [runtime config](modules/admin-config/overview.md),
+  [overview analytics](modules/admin-overview/overview.md), and
   [OCR requests](modules/ocr-requests/overview.md) document the HTTP
   modules and their stable response/error contracts.
 - Sync OCR core (XUP-180): provider contract/factory in

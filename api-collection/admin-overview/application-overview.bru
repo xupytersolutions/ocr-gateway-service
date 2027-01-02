@@ -1,0 +1,15 @@
+meta {
+  name: Application overview
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/overview/applications/{{applicationId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}

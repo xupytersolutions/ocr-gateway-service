@@ -16,7 +16,9 @@ Bruno collection for OCR Gateway Service (platform foundation, XUP-177).
    and a signed `webhook_url`; verify deliveries per
    `docs/modules/ocr/webhooks.md`
 7. `admin-config/list` / `upsert` for runtime config (CSRF header required)
-8. `health/health`, `health/ready`, and `meta/root` cover unauthenticated service metadata
+8. `admin-overview/service-overview` and `application-overview` show service and
+   per-application analytics (admin session, optional `from`/`to` UTC window)
+9. `health/health`, `health/ready`, and `meta/root` cover unauthenticated service metadata
 
 Admin requests need the `X-CSRF-Token: {{csrfToken}}` header (from login/bootstrap
 response `data.csrfToken`). List endpoints use the shared

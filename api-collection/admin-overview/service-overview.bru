@@ -1,0 +1,15 @@
+meta {
+  name: Service overview
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/overview?from=&to=&limit=50
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}

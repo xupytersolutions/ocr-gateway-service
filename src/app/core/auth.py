@@ -124,6 +124,8 @@ async def get_api_principal(
         raise UnauthorizedError("API key inactive")
     if not application.is_active:
         raise ForbiddenError("Application disabled")
+    request.state.application_id = str(application.id)
+    request.state.api_key_id = str(api_key.id)
     enforce_rate_limit(
         request,
         key_id=str(api_key.id),
@@ -132,6 +134,4 @@ async def get_api_principal(
     api_key.usage_count = int(api_key.usage_count or 0) + 1
     api_key.last_used_at = utcnow()
     await db.commit()
-    request.state.application_id = str(application.id)
-    request.state.api_key_id = str(api_key.id)
     return ApiPrincipal(application=application, api_key=api_key)

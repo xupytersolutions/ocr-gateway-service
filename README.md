@@ -33,6 +33,8 @@ stack; legacy `ocr-service` is a functionality reference only.
 cp .env.example .env
 uv sync --all-groups
 ./scripts/setup-hooks.sh
+
+Installs pre-commit and configures repo `.githooks/` (`pre-commit`, `commit-msg`, `post-checkout`, `post-merge`, `prepare-commit-msg`).
 ```
 
 Set `DATABASE_URL` and a long random `WEBHOOK_SIGNING_SECRET` in `.env`

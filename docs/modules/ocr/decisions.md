@@ -149,6 +149,18 @@ per-key page/size limits. A native-text-layer fast path for
 digital PDFs is a pipeline routing decision for the page router,
 not a separate engine.
 
+## XUP-205 auto language detection v1 (2026-12-31)
+
+- `language_hint="auto"` enables doc-level rec-model selection; default remains
+  `null` -> `ch` (backward-compatible). `language_detected` returns the resolved
+  rec key.
+- Pass 1 runs with default rec. If recognized text shows a dominant non-default
+  script (Unicode ranges), rerun with the mapped rec model (cached engine).
+- Zero/low-signal pass 1 (e.g. Arabic read by default rec) triggers bounded
+  fallback probes over configured candidates; best readable result wins.
+- No new model/dependency (heuristic + existing RapidOCR rec models). Follow-up:
+  small script-ID ONNX for one-pass mixed-script robustness.
+
 ## XUP-194 response projections (2026-12-31)
 
 - Added `response_format=full|text|markdown|lines` (POST, default `full`,

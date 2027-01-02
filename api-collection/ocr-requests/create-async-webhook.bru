@@ -26,7 +26,7 @@ body:json {
     "idempotency_key": "demo-async-001",
     "mode": "async",
     "profile": "auto",
-    "language_hint": "en",
+    "language_hint": "auto",
     "webhook_url": "https://your-app.example.com/ocr-webhooks"
   }
 }
@@ -40,8 +40,8 @@ docs {
     different content returns 409 `IDEMPOTENCY_CONFLICT`.
   - Identical content without a key is content-hash deduped while queued and
     for `CONTENT_DEDUPE_TTL_HOURS` after completion.
-  - `language_hint` accepts codes/names: ar/arabic, zh/ch, en, ja/japan,
-    ko/korean, ru/cyrillic, hi/devanagari, el, ta, te, th, eslav, latin.
+  - `language_hint` accepts `auto` (script/rec-model auto-detect, v1) or codes/names:
+    ar/arabic, zh/ch, en, ja/japan, ko/korean, ru/cyrillic, hi/devanagari, el, ta, te, th, eslav, latin.
   - A sync request that exceeds `SYNC_TIMEOUT_SECONDS` with a `webhook_url`
     is converted to async (`data.async_converted: true`); without a webhook
     it returns 504 `OCR_TIMEOUT`.

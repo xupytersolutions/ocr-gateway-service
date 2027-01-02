@@ -5,8 +5,8 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import settings
+from app.core.app_logging import get_logger
 from app.core.errors import AppError
-from app.core.logging import get_logger
 from app.db.models.ocr import OcrRequest
 from app.modules.ocr import storage
 from app.modules.ocr.errors import ProviderExecutionError

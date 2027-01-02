@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.security_utils import as_utc, utcnow
+from app.core.time_utils import as_utc, utcnow
 from app.db.models.ocr import OcrRequest
 
 ACTIVE_STATUSES = frozenset({"queued", "processing"})

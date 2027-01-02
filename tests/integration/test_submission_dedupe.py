@@ -56,7 +56,7 @@ def test_identical_concurrent_submissions_collapse_by_content_hash(
     assert second.status_code == 201
     body = second.json()
     assert body["data"]["id"] == first_id
-    assert body["meta"]["deduped_by"] == "content_hash"
+    assert body["data"]["deduped_by"] == "content_hash"
 
     rows = _request_rows(client.session_factory)  # type: ignore[attr-defined]
     assert len(rows) == 1
@@ -73,7 +73,7 @@ def test_completed_identical_submission_reuses_result(client: TestClient) -> Non
     body = second.json()
     assert body["data"]["id"] == first_id
     assert body["data"]["status"] == "completed"
-    assert body["meta"]["deduped_by"] == "content_hash"
+    assert body["data"]["deduped_by"] == "content_hash"
     assert len(_request_rows(client.session_factory)) == 1  # type: ignore[attr-defined]
 
 

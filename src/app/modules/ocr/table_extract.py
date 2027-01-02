@@ -46,6 +46,18 @@ def _char_boxes(
     return chars
 
 
+def _consume_region_lines(lines: list[OcrLine], bbox: BBox, consumed: list[int]) -> None:
+    for index, line in enumerate(lines):
+        if not line.box:
+            continue
+        xs = [point[0] for point in line.box]
+        ys = [point[1] for point in line.box]
+        cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        if bbox[0] - 2 <= cx <= bbox[2] + 2 and bbox[1] - 2 <= cy <= bbox[3] + 2:
+            if index not in consumed:
+                consumed.append(index)
+
+
 def extract_tables(
     *,
     provider: OcrProvider,
@@ -122,17 +134,7 @@ def extract_tables(
             source=source,
         )
         tables.append(table)
-        for index, line in enumerate(lines):
-            if not line.box:
-                continue
-            xs = [point[0] for point in line.box]
-            ys = [point[1] for point in line.box]
-            cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-            if region.bbox[0] - 2 <= cx <= region.bbox[2] + 2 and (
-                region.bbox[1] - 2 <= cy <= region.bbox[3] + 2
-            ):
-                if index not in consumed:
-                    consumed.append(index)
+        _consume_region_lines(lines, region.bbox, consumed)
     duration_ms = (time.perf_counter() - started) * 1000
     return tables, consumed, duration_ms, warnings
 

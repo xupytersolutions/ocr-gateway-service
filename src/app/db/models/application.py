@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -22,6 +23,11 @@ class Application(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     api_keys: Mapped[list[ApiKey]] = relationship(back_populates="application")
+
+    @property
+    def slug(self) -> str:
+        normalized = re.sub(r"[^a-z0-9]+", "-", self.name.lower()).strip("-")
+        return normalized or str(self.id)
 
 
 class ApiKey(Base):

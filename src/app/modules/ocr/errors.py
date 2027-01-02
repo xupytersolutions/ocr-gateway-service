@@ -1,4 +1,13 @@
 from app.core.errors import AppError
+from app.modules.ocr.errors_runtime import (
+    OcrTimeoutError,
+    ProviderExecutionError,
+    ProviderUnavailableError,
+    TableUnavailableError,
+    UnknownProviderError,
+    UnsupportedLanguageError,
+    UrlFetchError,
+)
 
 
 class OcrBadRequestError(AppError):
@@ -26,35 +35,17 @@ class InvalidDocumentError(AppError):
         super().__init__(code="INVALID_DOCUMENT", message=message, status_code=400)
 
 
-class ProviderUnavailableError(AppError):
-    def __init__(self, message: str = "OCR provider unavailable") -> None:
-        super().__init__(code="PROVIDER_UNAVAILABLE", message=message, status_code=503)
-
-
-class ProviderExecutionError(AppError):
-    def __init__(self, message: str = "OCR provider failed") -> None:
-        super().__init__(code="PROVIDER_ERROR", message=message, status_code=502)
-
-
-class OcrTimeoutError(AppError):
-    def __init__(self, message: str = "OCR processing timed out") -> None:
-        super().__init__(code="OCR_TIMEOUT", message=message, status_code=504)
-
-
-class TableUnavailableError(AppError):
-    def __init__(self, message: str = "Table structure provider unavailable") -> None:
-        super().__init__(code="TABLE_UNAVAILABLE", message=message, status_code=503)
-
-
-class UnknownProviderError(AppError):
-    def __init__(self, message: str = "Unknown OCR provider") -> None:
-        super().__init__(code="UNKNOWN_PROVIDER", message=message, status_code=500)
-
-
-class UnsupportedLanguageError(AppError):
-    def __init__(self, language: str) -> None:
-        super().__init__(
-            code="UNSUPPORTED_LANGUAGE",
-            message=f"Unsupported language_hint: {language}",
-            status_code=400,
-        )
+__all__ = [
+    "DocumentTooLargeError",
+    "InvalidDocumentError",
+    "OcrBadRequestError",
+    "OcrTimeoutError",
+    "ProviderExecutionError",
+    "ProviderUnavailableError",
+    "TableUnavailableError",
+    "TooManyPagesError",
+    "UnknownProviderError",
+    "UnsupportedFormatError",
+    "UnsupportedLanguageError",
+    "UrlFetchError",
+]

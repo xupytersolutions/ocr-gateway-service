@@ -1,3 +1,5 @@
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from importlib.metadata import PackageNotFoundError, version
 
 import uvicorn
@@ -6,10 +8,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.config import settings
-from app.core.errors import register_exception_handlers
-from app.core.logging import configure_logging
+from app.core.app_logging import configure_logging
+from app.core.error_handlers import register_exception_handlers
 from app.core.middleware import RequestLoggingMiddleware
+from app.core.request_capture import RequestCaptureMiddleware
 from app.core.security import RateLimitMiddleware, SecurityHeadersMiddleware
+from app.db.session import engine
 from app.modules.health.router import router as health_router
 
 
@@ -23,10 +27,20 @@ def _service_version() -> str:
     return "0.0.0"
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+    yield
+    await engine.dispose()
+
+
 def create_app() -> FastAPI:
-    configure_logging()
-    app = FastAPI(title=settings.app_name, version=_service_version())
-    app.add_middleware(RequestLoggingMiddleware)
+    configure_logging(
+        app_name=settings.app_name,
+        log_enabled=settings.log_enabled,
+        log_level=settings.log_level,
+        log_format=settings.log_format,
+    )
+    app = FastAPI(title=settings.app_name, version=_service_version(), lifespan=lifespan)
     app.add_middleware(
         RateLimitMiddleware,
         max_requests=settings.rate_limit_requests,
@@ -40,6 +54,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(RequestCaptureMiddleware)
+    app.add_middleware(RequestLoggingMiddleware)
     register_exception_handlers(app)
 
     @app.get("/", tags=["meta"], include_in_schema=False)

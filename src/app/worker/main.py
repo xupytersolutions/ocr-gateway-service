@@ -6,31 +6,28 @@ import os
 import socket
 
 from sqlalchemy import delete
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.config import settings
-from app.core.logging import configure_logging, get_logger
+from app.config.runtime import apply_worker_environment
+from app.core.app_logging import configure_logging, get_logger
 from app.db.models.ocr import WorkerHeartbeat
 from app.db.session import SessionLocal
 
-configure_logging()
+configure_logging(
+    app_name=settings.app_name,
+    log_enabled=settings.log_enabled,
+    log_level=settings.log_level,
+    log_format=settings.log_format,
+)
 logger = get_logger("app.worker")
 
 
-def _insert_stmt():
-    if settings.database_url.startswith("postgresql"):
-        from sqlalchemy.dialects.postgresql import insert as pg_insert
-
-        return pg_insert(WorkerHeartbeat)
-    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-
-    return sqlite_insert(WorkerHeartbeat)
-
-
 async def _beat(worker_id: str, status: str) -> None:
-    from app.core.security_utils import utcnow
+    from app.core.time_utils import utcnow
 
     async with SessionLocal() as session:
-        stmt = _insert_stmt().values(
+        stmt = pg_insert(WorkerHeartbeat).values(
             worker_id=worker_id,
             status=status,
             last_heartbeat_at=utcnow(),
@@ -51,10 +48,7 @@ async def _beat(worker_id: str, status: str) -> None:
 
 async def run_worker() -> None:
     worker_id = settings.worker_id or socket.gethostname()
-    os.environ.setdefault("MALLOC_ARENA_MAX", str(settings.malloc_arena_max))
-    os.environ.setdefault("OMP_NUM_THREADS", str(settings.ort_intra_op_threads))
-    os.environ.setdefault("ORT_INTRA_OP_THREADS", str(settings.ort_intra_op_threads))
-    os.environ.setdefault("ORT_INTER_OP_THREADS", str(settings.ort_inter_op_threads))
+    apply_worker_environment()
     logger.info(
         "worker starting",
         extra={

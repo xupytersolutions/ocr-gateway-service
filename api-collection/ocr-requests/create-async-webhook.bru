@@ -43,7 +43,7 @@ docs {
   - `language_hint` accepts `auto` (script/rec-model auto-detect, v1) or codes/names:
     ar/arabic, zh/ch, en, ja/japan, ko/korean, ru/cyrillic, hi/devanagari, el, ta, te, th, eslav, latin.
   - A sync request that exceeds `SYNC_TIMEOUT_SECONDS` with a `webhook_url`
-    is converted to async (`meta.async_converted: true`); without a webhook
+    is converted to async (`data.async_converted: true`); without a webhook
     it returns 504 `OCR_TIMEOUT`.
 
   Verify webhook signatures with the shared `WEBHOOK_SIGNING_SECRET`; see

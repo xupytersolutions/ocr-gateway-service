@@ -5,7 +5,7 @@ import asyncio
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import settings
-from app.core.logging import get_logger
+from app.core.app_logging import get_logger
 from app.modules.ocr import storage
 from app.modules.ocr_requests import job_repository
 

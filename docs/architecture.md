@@ -21,12 +21,22 @@ a functionality reference only.
 
 ## Modules
 
-- Platform foundation (XUP-177): `admins`/`admin_sessions`,
+- Platform foundation (XUP-177/XUP-191): `admins`/`admin_sessions`,
   `applications`/`api_keys`, `config`, `ocr_requests`/`jobs`/
   `webhook_deliveries`, `worker_heartbeats` (Alembic
   `0001_initial_platform`). Admin cookie+CSRF auth, Bearer-key data
   auth with per-key rate limiting and SSRF-guarded URL ingest;
-  API/worker split with heartbeat-gated `/ready`.
+  API/worker split with heartbeat-gated `/ready`. Admin applications,
+  keys, and config use the shared `{data, meta}` envelope and
+  `skip/limit/page/size/search/filter/sort` pagination contract;
+  integration tests and CI run against Postgres.
+- [Admin auth](modules/admin-auth/overview.md),
+  [applications](modules/admin-applications/overview.md),
+  [API keys](modules/admin-keys/overview.md),
+  [runtime config](modules/admin-config/overview.md),
+  [overview analytics](modules/admin-overview/overview.md), and
+  [OCR requests](modules/ocr-requests/overview.md) document the HTTP
+  modules and their stable response/error contracts.
 - Sync OCR core (XUP-180): provider contract/factory in
   `modules/ocr/`, RapidOCR + fake adapters in
   `infrastructure/ocr/providers/`, PyMuPDF ingest, probe-triggered
@@ -44,7 +54,8 @@ a functionality reference only.
 
 - KB conventions govern structure: router → service → repository,
   providers behind factory contracts in
-  `src/infrastructure/ocr/providers/`, `{data, meta}` envelope,
-  central error registry, `/health` + `/ready`.
+  `src/infrastructure/ocr/providers/`, `{data, meta}` envelope with
+  `requestId`/`correlationId`, central exception/error handling,
+  shared pagination, and `/health` + `/ready`.
 - Budgets are architectural constraints, not tuning: worker peak
   RSS < 2 GB, sync p95 < 2 s for single-page images.

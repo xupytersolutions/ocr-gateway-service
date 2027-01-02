@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.errors import AppError
 from app.core.rate_limit import enforce_rate_limit
-from app.core.security_utils import hash_token, utcnow
+from app.core.security_utils import constant_time_equals, hash_token
+from app.core.time_utils import utcnow
 from app.db.models.admin import Admin, AdminSession
 from app.db.models.application import ApiKey, Application
 from app.db.session import get_db_session
@@ -25,6 +26,11 @@ class UnauthorizedError(AppError):
 class ForbiddenError(AppError):
     def __init__(self, message: str = "Forbidden"):
         super().__init__(code="FORBIDDEN", message=message, status_code=403)
+
+
+class CsrfError(AppError):
+    def __init__(self, message: str = "Invalid CSRF token"):
+        super().__init__(code="CSRF_INVALID", message=message, status_code=403)
 
 
 @dataclass
@@ -69,14 +75,28 @@ async def get_current_admin(
     return AdminPrincipal(admin=admin, session=session)
 
 
+def is_trusted_origin(request: Request) -> bool:
+    origin = request.headers.get("origin")
+    if not origin:
+        return True
+    normalized = origin.rstrip("/")
+    allowed = {item.rstrip("/") for item in settings.cors_origins}
+    same_origin = f"{request.url.scheme}://{request.url.netloc}".rstrip("/")
+    return normalized in allowed or normalized == same_origin
+
+
 def require_csrf(
     request: Request,
     principal: Annotated[AdminPrincipal, Depends(get_current_admin)],
     csrf_header: Annotated[str | None, Header(alias="X-CSRF-Token")] = None,
 ) -> AdminPrincipal:
-    header = csrf_header
-    if not header or header != principal.session.csrf_token:
-        raise ForbiddenError("Invalid CSRF token")
+    if settings.csrf_enabled:
+        if (
+            not csrf_header
+            or not constant_time_equals(csrf_header, principal.session.csrf_token)
+            or not is_trusted_origin(request)
+        ):
+            raise CsrfError("Invalid CSRF token")
     request.state.admin_id = str(principal.admin.id)
     return principal
 
@@ -105,6 +125,8 @@ async def get_api_principal(
         raise UnauthorizedError("API key inactive")
     if not application.is_active:
         raise ForbiddenError("Application disabled")
+    request.state.application_id = str(application.id)
+    request.state.api_key_id = str(api_key.id)
     enforce_rate_limit(
         request,
         key_id=str(api_key.id),
@@ -113,6 +135,4 @@ async def get_api_principal(
     api_key.usage_count = int(api_key.usage_count or 0) + 1
     api_key.last_used_at = utcnow()
     await db.commit()
-    request.state.application_id = str(application.id)
-    request.state.api_key_id = str(api_key.id)
     return ApiPrincipal(application=application, api_key=api_key)

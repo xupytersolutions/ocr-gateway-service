@@ -7,20 +7,22 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import settings
+from app.config.constants import (
+    EVENT_REQUEST_COMPLETED,
+    EVENT_REQUEST_FAILED,
+    OUTCOME_COMPLETED,
+    OUTCOME_FAILED,
+    OUTCOME_LOST,
+    OUTCOME_RETRIED,
+)
 from app.core.backoff import jittered_backoff
-from app.core.security_utils import utcnow
+from app.core.time_utils import utcnow
 from app.db.models.ocr import Job, OcrRequest
 from app.modules.ocr_requests import job_repository
 from app.modules.ocr_requests.presenter import request_out
-from app.modules.webhooks.payload import EVENT_REQUEST_COMPLETED, EVENT_REQUEST_FAILED
 from app.modules.webhooks.service import build_terminal_delivery
 
 SessionFactory = async_sessionmaker[AsyncSession]
-
-OUTCOME_RETRIED = "retried"
-OUTCOME_FAILED = "failed"
-OUTCOME_COMPLETED = "completed"
-OUTCOME_LOST = "lost"
 
 
 def _event_data(request: OcrRequest, *, status: str) -> dict[str, object]:

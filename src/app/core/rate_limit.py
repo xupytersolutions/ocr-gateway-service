@@ -16,7 +16,14 @@ class RateLimitedError(AppError):
             code="RATE_LIMITED",
             message="Too many requests",
             status_code=429,
-            details=[{"retry_after_seconds": retry_after}],
+            details=[
+                {
+                    "code": "RATE_LIMITED",
+                    "message": "Too many requests",
+                    "field": None,
+                }
+            ],
+            headers={"Retry-After": str(retry_after)},
         )
         self.retry_after = retry_after
 

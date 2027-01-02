@@ -3,10 +3,10 @@ import time
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, text
-from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import settings
 from app.db.models.ocr import WorkerHeartbeat
+from app.db.session import engine
 
 _started_at = time.monotonic()
 
@@ -27,15 +27,12 @@ def liveness_payload() -> dict[str, object]:
 async def _check_database() -> dict[str, object]:
     started = time.monotonic()
     status = "ok"
-    engine = create_async_engine(settings.database_url, pool_pre_ping=True)
     try:
-        async with asyncio.timeout(2):
+        async with asyncio.timeout(settings.ready_timeout_seconds):
             async with engine.connect() as conn:
                 await conn.execute(text("SELECT 1"))
     except Exception:
         status = "fail"
-    finally:
-        await engine.dispose()
     return {
         "name": "database",
         "status": status,
@@ -47,9 +44,8 @@ async def _check_worker_heartbeat() -> dict[str, object]:
     started = time.monotonic()
     status = "fail"
     detail = "no fresh worker heartbeat"
-    engine = create_async_engine(settings.database_url, pool_pre_ping=True)
     try:
-        async with asyncio.timeout(2):
+        async with asyncio.timeout(settings.ready_timeout_seconds):
             async with engine.connect() as conn:
                 cutoff = datetime.now(UTC) - timedelta(
                     seconds=settings.worker_heartbeat_ttl_seconds
@@ -66,8 +62,6 @@ async def _check_worker_heartbeat() -> dict[str, object]:
                     detail = "worker heartbeat fresh"
     except Exception:
         detail = "heartbeat check failed"
-    finally:
-        await engine.dispose()
     return {
         "name": "worker",
         "status": status,

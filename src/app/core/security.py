@@ -9,6 +9,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp
 
 from app.config import settings
+from app.core.errors import error_content
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -51,14 +52,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             retry_after = max(1, int(self._window_seconds - (now - bucket[0])))
             return JSONResponse(
                 status_code=429,
-                content={
-                    "error": {
-                        "code": "RATE_LIMITED",
-                        "message": "Too many requests",
-                        "request_id": getattr(request.state, "request_id", None),
-                        "correlation_id": getattr(request.state, "correlation_id", None),
-                    }
-                },
+                content=error_content(
+                    request,
+                    "RATE_LIMITED",
+                    "Too many requests",
+                    "too_many_requests",
+                ),
                 headers={"Retry-After": str(retry_after)},
             )
 

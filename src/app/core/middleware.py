@@ -6,7 +6,10 @@ from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
-from app.core.logging import (
+from app.config.constants import CORRELATION_ID_HEADER, MAX_TRACE_ID_LENGTH, REQUEST_ID_HEADER
+from app.core.app_logging import (
+    api_key_id_ctx,
+    application_id_ctx,
     correlation_id_ctx,
     get_logger,
     request_id_ctx,
@@ -17,21 +20,19 @@ from app.core.logging import (
 logger = get_logger("app.http")
 
 
+def _header_value(request: Request, name: str) -> str | None:
+    value = request.headers.get(name, "").strip()
+    if 0 < len(value) <= MAX_TRACE_ID_LENGTH:
+        return value
+    return None
+
+
 def _resolve_request_id(request: Request) -> str:
-    return request.headers.get("x-request-id") or uuid.uuid4().hex
+    return _header_value(request, REQUEST_ID_HEADER) or uuid.uuid4().hex
 
 
-def _resolve_correlation_id(request: Request) -> str:
-    return request.headers.get("x-correlation-id") or uuid.uuid4().hex
-
-
-def _resolve_identity(request: Request) -> tuple[str | None, str | None]:
-    # Starters have no auth; populate when upstream/auth middleware sets these.
-    user = getattr(getattr(request, "state", None), "user_id", None)
-    tenant = getattr(getattr(request, "state", None), "tenant_id", None)
-    user_header = request.headers.get("x-user-id")
-    tenant_header = request.headers.get("x-tenant-id")
-    return (str(user) if user else user_header), (str(tenant) if tenant else tenant_header)
+def _resolve_correlation_id(request: Request, request_id: str) -> str:
+    return _header_value(request, CORRELATION_ID_HEADER) or request_id
 
 
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
@@ -39,12 +40,13 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         request_id = _resolve_request_id(request)
-        correlation_id = _resolve_correlation_id(request)
-        user_id, tenant_id = _resolve_identity(request)
+        correlation_id = _resolve_correlation_id(request, request_id)
         request_id_token = request_id_ctx.set(request_id)
         correlation_id_token = correlation_id_ctx.set(correlation_id)
-        user_id_token = user_id_ctx.set(user_id)
-        tenant_id_token = tenant_id_ctx.set(tenant_id)
+        user_id_token = user_id_ctx.set(None)
+        tenant_id_token = tenant_id_ctx.set(None)
+        application_id_token = application_id_ctx.set(None)
+        api_key_id_token = api_key_id_ctx.set(None)
         request.state.request_id = request_id
         request.state.correlation_id = correlation_id
 
@@ -81,8 +83,8 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             raise
         else:
             duration_ms = round((time.perf_counter() - start) * 1000, 2)
-            response.headers["X-Request-Id"] = request_id
-            response.headers["X-Correlation-Id"] = correlation_id
+            response.headers[REQUEST_ID_HEADER] = request_id
+            response.headers[CORRELATION_ID_HEADER] = correlation_id
             status_code = int(response.status_code)
             log(
                 "request completed",
@@ -102,3 +104,5 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             correlation_id_ctx.reset(correlation_id_token)
             user_id_ctx.reset(user_id_token)
             tenant_id_ctx.reset(tenant_id_token)
+            application_id_ctx.reset(application_id_token)
+            api_key_id_ctx.reset(api_key_id_token)

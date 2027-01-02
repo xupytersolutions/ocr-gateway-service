@@ -1,16 +1,16 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import settings
+from app.core.app_logging import get_logger
 from app.core.backoff import jittered_backoff
-from app.core.logging import get_logger
-from app.core.security_utils import utcnow
 from app.core.ssrf import UnsafeUrlError, UrlResolutionError, validate_public_http_url
+from app.core.time_utils import utcnow
 from app.db.models.enums import WebhookDeliveryStatus
 from app.db.models.ocr import WebhookDelivery
 from app.modules.webhooks import repository
@@ -51,6 +51,26 @@ def build_terminal_delivery(
 
 def _retryable(status_code: int | None) -> bool:
     return status_code is None or status_code in _RETRYABLE_STATUS
+
+
+def _delivery_outcome(
+    response: WebhookResponse, delivery: WebhookDelivery, now: datetime
+) -> tuple[str, datetime | None, str | None, bool]:
+    attempts = delivery.attempts
+    max_attempts = delivery.max_attempts
+    if response.status_code is not None and 200 <= response.status_code < 300:
+        return WebhookDeliveryStatus.DELIVERED.value, None, None, True
+    if response.status_code == 410 or not _retryable(response.status_code):
+        return WebhookDeliveryStatus.DEAD.value, None, response.error, False
+    if attempts < max_attempts:
+        delay = jittered_backoff(
+            attempts,
+            base_seconds=settings.webhook_retry_base_seconds,
+            cap_seconds=settings.webhook_retry_cap_seconds,
+        )
+        next_attempt_at = now + timedelta(seconds=delay)
+        return WebhookDeliveryStatus.PENDING.value, next_attempt_at, response.error, False
+    return WebhookDeliveryStatus.DEAD.value, None, response.error or "max attempts exhausted", False
 
 
 async def process_next_delivery(session_factory: SessionFactory, worker_id: str) -> bool:
@@ -103,35 +123,8 @@ async def process_next_delivery(session_factory: SessionFactory, worker_id: str)
             payload=delivery.payload or {},
         )
 
-    attempts = delivery.attempts
-    max_attempts = delivery.max_attempts
     now = utcnow()
-
-    if response.status_code is not None and 200 <= response.status_code < 300:
-        status = WebhookDeliveryStatus.DELIVERED.value
-        next_attempt_at = None
-        error = None
-        delivered = True
-    elif response.status_code == 410 or not _retryable(response.status_code):
-        status = WebhookDeliveryStatus.DEAD.value
-        next_attempt_at = None
-        error = response.error
-        delivered = False
-    elif attempts < max_attempts:
-        delay = jittered_backoff(
-            attempts,
-            base_seconds=settings.webhook_retry_base_seconds,
-            cap_seconds=settings.webhook_retry_cap_seconds,
-        )
-        status = WebhookDeliveryStatus.PENDING.value
-        next_attempt_at = now + timedelta(seconds=delay)
-        error = response.error
-        delivered = False
-    else:
-        status = WebhookDeliveryStatus.DEAD.value
-        next_attempt_at = None
-        error = response.error or "max attempts exhausted"
-        delivered = False
+    status, next_attempt_at, error, delivered = _delivery_outcome(response, delivery, now)
 
     async with session_factory() as session:
         committed = await repository.finalize_delivery(

@@ -2,6 +2,10 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+class SettingsValidationError(ValueError):
+    """Raised when runtime settings fail validation."""
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -27,6 +31,7 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool
     rate_limit_requests: int = Field(gt=0)
     rate_limit_window_seconds: int = Field(gt=0)
+    csrf_enabled: bool = True
     bootstrap_token: str = Field(min_length=16)
 
     # Admin session
@@ -35,6 +40,11 @@ class Settings(BaseSettings):
     csrf_header_name: str = "X-CSRF-Token"
     session_ttl_hours: int = Field(default=12, gt=0)
     cookie_secure: bool = False
+
+    # Pagination and readiness
+    default_page_size: int = Field(default=20, ge=1)
+    max_page_size: int = Field(default=100, ge=1, le=500)
+    ready_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
 
     # Worker / runtime guardrails
     worker_id: str = "worker-1"
@@ -97,7 +107,7 @@ class Settings(BaseSettings):
     def validate_app_env(cls, value: str) -> str:
         allowed = {"development", "test", "production"}
         if value not in allowed:
-            raise ValueError(f"app_env must be one of {sorted(allowed)}")
+            raise SettingsValidationError(f"app_env must be one of {sorted(allowed)}")
         return value
 
     @field_validator("log_level")
@@ -106,7 +116,7 @@ class Settings(BaseSettings):
         allowed = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
         normalized = value.upper()
         if normalized not in allowed:
-            raise ValueError(f"log_level must be one of {sorted(allowed)}")
+            raise SettingsValidationError(f"log_level must be one of {sorted(allowed)}")
         return normalized
 
     @field_validator("log_format")
@@ -114,7 +124,7 @@ class Settings(BaseSettings):
     def validate_log_format(cls, value: str) -> str:
         allowed = {"json", "text"}
         if value not in allowed:
-            raise ValueError(f"log_format must be one of {sorted(allowed)}")
+            raise SettingsValidationError(f"log_format must be one of {sorted(allowed)}")
         return value
 
     @field_validator(
@@ -132,7 +142,7 @@ class Settings(BaseSettings):
         allowed = {"rapidocr", "fake"}
         normalized = value.strip().lower()
         if normalized not in allowed:
-            raise ValueError(f"ocr_provider must be one of {sorted(allowed)}")
+            raise SettingsValidationError(f"ocr_provider must be one of {sorted(allowed)}")
         return normalized
 
     @field_validator("log_destination")
@@ -140,7 +150,7 @@ class Settings(BaseSettings):
     def validate_log_destination(cls, value: str) -> str:
         allowed = {"stdout"}
         if value not in allowed:
-            raise ValueError(f"log_destination must be one of {sorted(allowed)}")
+            raise SettingsValidationError(f"log_destination must be one of {sorted(allowed)}")
         return value
 
 

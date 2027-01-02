@@ -4,7 +4,6 @@ import hashlib
 import hmac
 import secrets
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
@@ -41,20 +40,6 @@ def generate_api_key() -> tuple[str, str, str]:
 
 def constant_time_equals(left: str, right: str) -> bool:
     return hmac.compare_digest(left, right)
-
-
-def utcnow() -> datetime:
-    return datetime.now(UTC)
-
-
-def as_utc(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value.astimezone(UTC)
-
-
-def expires_in(hours: int) -> datetime:
-    return utcnow() + timedelta(hours=hours)
 
 
 @dataclass(frozen=True)

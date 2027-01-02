@@ -1,4 +1,4 @@
-.PHONY: install dev build lint format format-check typecheck test check db-migrate db-revision db-rollback worker
+.PHONY: install dev build lint format format-check typecheck test colint check db-migrate db-revision db-rollback worker
 
 install:
 	uv sync --all-groups
@@ -27,7 +27,10 @@ typecheck:
 test:
 	uv run pytest
 
-check: lint format-check typecheck test
+colint:
+	npx --yes --package=@xupytersolutions/colint@1.2.10 colint check --scope all --format text
+
+check: lint format-check typecheck colint test
 
 db-migrate:
 	uv run alembic upgrade head

@@ -49,6 +49,9 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
 [tool.pyright]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
